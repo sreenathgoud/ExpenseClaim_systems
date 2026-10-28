@@ -1,11 +1,12 @@
 package org.example.service;
 
 import org.example.entity.User;
+import org.example.dto.UserRequestDto;
 import java.util.List;
 
 public interface UserService {
 
-    User createUser(User user);
+    User createUser(UserRequestDto user);
 
     User getUserById(Long id);
 
@@ -13,7 +14,7 @@ public interface UserService {
 
     List<User> getAllUsers();
 
-    User updateUser(Long id, User user);
+    User updateUser(Long id, UserRequestDto user);
 
     void deleteUser(Long id);
 }
