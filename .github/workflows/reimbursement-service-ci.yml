@@ -1,0 +1,29 @@
+
+name: Reimbursement Service CI
+
+on:
+  push:
+    branches:
+      - feature/reimbursement-service
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+          cache-dependency-path: reimbursement/pom.xml
+
+      - name: Build and test Reimbursement Service
+        run: mvn -B -f reimbursement/pom.xml verify
