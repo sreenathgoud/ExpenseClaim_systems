@@ -1,0 +1,29 @@
+name: Approval Service CI
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  build-and-test:
+    name: Build and Test Approval Service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: approval-service
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: approval-service/pom.xml
+
+      - name: Build and run tests
+        run: bash ./mvnw -B -ntp clean verify
