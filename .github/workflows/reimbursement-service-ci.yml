@@ -2,10 +2,17 @@
 name: Reimbursement Service CI
 
 on:
+  workflow_dispatch:
+
   push:
     branches:
       - "feature/**"
       - development
+      - main
+    paths:
+      - "reimbursement-service/**"
+      - ".github/workflows/reimbursement-service-ci.yml"
+
   pull_request:
     branches:
       - development

@@ -2,10 +2,17 @@
 name: Expense Service CI
 
 on:
+  workflow_dispatch:
+
   push:
     branches:
       - "feature/**"
       - development
+      - main
+    paths:
+      - "expense-service/**"
+      - ".github/workflows/expense-service-ci.yml"
+
   pull_request:
     branches:
       - development
