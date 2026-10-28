@@ -1,17 +1,15 @@
 package org.example.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import org.example.entity.ApprovalHistory;
-import org.example.entity.ClaimApproval;
+import org.example.dto.ApprovalHistoryResponse;
+import org.example.dto.ClaimApprovalRequest;
+import org.example.dto.ClaimApprovalResponse;
 import org.example.service.ClaimApprovalService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -41,15 +39,5 @@ public class ClaimApprovalController {
     @GetMapping("/history")
     public List<ApprovalHistoryResponse> getApprovalHistory(@PathVariable Long claimId) {
         return service.getApprovalHistory(claimId).stream().map(ApprovalHistoryResponse::from).toList();
-    }
-
-    public record ClaimApprovalRequest(@NotNull ClaimApproval.Decision decision, @Size(max = 500) String comments) { }
-    public record ClaimApprovalResponse(Long approvalId, Long claimId, Long managerId, ClaimApproval.Decision decision,
-                                        String comments, LocalDateTime decidedAt) {
-        static ClaimApprovalResponse from(ClaimApproval a) { return new ClaimApprovalResponse(a.getApprovalId(), a.getClaimId(), a.getManagerId(), a.getDecision(), a.getComments(), a.getDecidedAt()); }
-    }
-    public record ApprovalHistoryResponse(Long historyId, Long claimId, Long managerId, ClaimApproval.Decision decision,
-                                          String comments, LocalDateTime actionAt) {
-        static ApprovalHistoryResponse from(ApprovalHistory h) { return new ApprovalHistoryResponse(h.getHistoryId(), h.getClaimId(), h.getManagerId(), h.getDecision(), h.getComments(), h.getActionAt()); }
     }
 }
