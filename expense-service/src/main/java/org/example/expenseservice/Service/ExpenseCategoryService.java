@@ -1,16 +1,17 @@
 package org.example.expenseservice.Service;
 
-
-import org.springframework.transaction.annotation.Transactional;
 import org.example.expenseservice.Repository.ExpenseCategoryRepository;
 import org.example.expenseservice.dto.ExpenseCategoryRequest;
 import org.example.expenseservice.dto.ExpenseCategoryResponse;
 import org.example.expenseservice.entity.ExpenseCategory;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@Transactional
 public class ExpenseCategoryService {
 
     private final ExpenseCategoryRepository categoryRepository;
@@ -20,29 +21,27 @@ public class ExpenseCategoryService {
         this.categoryRepository = categoryRepository;
     }
 
-    @Transactional
     public ExpenseCategoryResponse createCategory(
             ExpenseCategoryRequest request) {
 
-        String categoryName = request.getCategoryName().trim();
+        String name = request.getCategoryName().trim();
 
-        boolean alreadyExists = categoryRepository
-                .findByCategoryName(categoryName)
-                .isPresent();
-
-        if (alreadyExists) {
+        if (categoryRepository.findByCategoryName(name).isPresent()) {
             throw new IllegalArgumentException(
-                    "An expense category with this name already exists");
+                    "Expense category already exists: " + name);
         }
 
         ExpenseCategory category = new ExpenseCategory();
-        category.setCategoryName(categoryName);
-        category.setDescription(normalizeDescription(request.getDescription()));
+        category.setCategoryName(name);
+
+        String description = request.getDescription();
+        category.setDescription(
+                description == null || description.isBlank()
+                        ? null : description.trim());
+
         category.setActive(true);
 
-        ExpenseCategory savedCategory = categoryRepository.save(category);
-
-        return toResponse(savedCategory);
+        return toResponse(categoryRepository.save(category));
     }
 
     @Transactional(readOnly = true)
@@ -62,67 +61,56 @@ public class ExpenseCategoryService {
     }
 
     @Transactional(readOnly = true)
-    public ExpenseCategoryResponse getCategoryById(Long categoryId) {
-        ExpenseCategory category = findCategoryOrThrow(categoryId);
-        return toResponse(category);
+    public ExpenseCategoryResponse getCategoryById(Long id) {
+        return toResponse(findCategoryOrThrow(id));
     }
 
-    @Transactional
     public ExpenseCategoryResponse updateCategory(
-            Long categoryId,
-            ExpenseCategoryRequest request) {
+            Long id, ExpenseCategoryRequest request) {
 
-        ExpenseCategory category = findCategoryOrThrow(categoryId);
-        String categoryName = request.getCategoryName().trim();
+        ExpenseCategory category = findCategoryOrThrow(id);
+        String name = request.getCategoryName().trim();
 
-        categoryRepository.findByCategoryName(categoryName)
-                .filter(existing -> !existing.getCategoryId().equals(categoryId))
+        categoryRepository.findByCategoryName(name)
+                .filter(existing -> !existing.getCategoryId().equals(id))
                 .ifPresent(existing -> {
                     throw new IllegalArgumentException(
-                            "An expense category with this name already exists");
+                            "Expense category already exists: " + name);
                 });
 
-        category.setCategoryName(categoryName);
-        category.setDescription(normalizeDescription(request.getDescription()));
+        category.setCategoryName(name);
 
-        ExpenseCategory updatedCategory = categoryRepository.save(category);
+        String description = request.getDescription();
+        category.setDescription(
+                description == null || description.isBlank()
+                        ? null : description.trim());
 
-        return toResponse(updatedCategory);
+        return toResponse(categoryRepository.save(category));
     }
 
-    @Transactional
     public ExpenseCategoryResponse updateCategoryStatus(
-            Long categoryId,
-            boolean active) {
+            Long id, boolean active) {
 
-        ExpenseCategory category = findCategoryOrThrow(categoryId);
+        ExpenseCategory category = findCategoryOrThrow(id);
         category.setActive(active);
 
-        ExpenseCategory updatedCategory = categoryRepository.save(category);
-
-        return toResponse(updatedCategory);
+        return toResponse(categoryRepository.save(category));
     }
 
-    private ExpenseCategory findCategoryOrThrow(Long categoryId) {
-        return categoryRepository.findById(categoryId)
+    private ExpenseCategory findCategoryOrThrow(Long id) {
+        return categoryRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Expense category not found with ID: " + categoryId));
+                        "Expense category not found: " + id));
     }
 
-    private String normalizeDescription(String description) {
-        if (description == null || description.isBlank()) {
-            return null;
-        }
+    private ExpenseCategoryResponse toResponse(
+            ExpenseCategory category) {
 
-        return description.trim();
-    }
-
-    private ExpenseCategoryResponse toResponse(ExpenseCategory category) {
         return new ExpenseCategoryResponse(
                 category.getCategoryId(),
                 category.getCategoryName(),
                 category.getDescription(),
-                category.isActive()
-        );
+                category.isActive());
     }
 }
+
