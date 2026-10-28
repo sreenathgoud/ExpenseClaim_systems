@@ -21,14 +21,14 @@ public class ApprovalHistory {
     private Long managerId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private ClaimApproval.Decision decision;
 
     @Column(length = 500)
     private String comments;
 
     @Column(name="action_at", nullable = false)
-    private LocalDateTime actionAt=LocalDateTime.now();
+    private LocalDateTime actionAt;
     public ApprovalHistory(){
 
     }

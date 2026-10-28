@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface ClaimApprovalRepository extends JpaRepository<ClaimApproval, Long> {
     Optional<ClaimApproval> findByClaimId(Long claimId);
+    boolean existsByClaimId(Long claimId);
 }

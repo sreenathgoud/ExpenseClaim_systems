@@ -1,49 +1,55 @@
 package org.example.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.example.entity.ApprovalHistory;
 import org.example.entity.ClaimApproval;
 import org.example.service.ClaimApprovalService;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/claims/{claimId}/approval")
 public class ClaimApprovalController {
-    private final ClaimApprovalService claimApprovalService;
+    private final ClaimApprovalService service;
 
-    public ClaimApprovalController(ClaimApprovalService claimApprovalService) {
-        this.claimApprovalService = claimApprovalService;
-    }
+    public ClaimApprovalController(ClaimApprovalService service) { this.service = service; }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public ClaimApprovalResponse recordDecision(@PathVariable Long claimId,
-                                                @RequestBody DecisionRequest request) {
-        ClaimApproval approval = claimApprovalService.saveDecision(
-                claimId, request.managerId(), request.decision(), request.comments());
-        return ClaimApprovalResponse.from(approval);
+    public ResponseEntity<ClaimApprovalResponse> recordDecision(@PathVariable Long claimId,
+            @Valid @RequestBody ClaimApprovalRequest request, Principal principal) {
+        if (principal == null) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
+        final Long managerId;
+        try { managerId = Long.valueOf(principal.getName()); }
+        catch (RuntimeException ex) { throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated identity is not mapped to a manager", ex); }
+        ClaimApprovalService.DecisionResult result = service.recordDecision(claimId, managerId, request.decision(), request.comments());
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(ClaimApprovalResponse.from(result.approval()));
     }
 
     @GetMapping
     public ClaimApprovalResponse getCurrentApproval(@PathVariable Long claimId) {
-        return ClaimApprovalResponse.from(claimApprovalService.getCurrentApproval(claimId));
+        return ClaimApprovalResponse.from(service.getCurrentApproval(claimId));
     }
 
-    public record DecisionRequest(Long managerId, ClaimApproval.Decision decision, String comments) { }
+    @GetMapping("/history")
+    public List<ApprovalHistoryResponse> getApprovalHistory(@PathVariable Long claimId) {
+        return service.getApprovalHistory(claimId).stream().map(ApprovalHistoryResponse::from).toList();
+    }
 
-    public record ClaimApprovalResponse(Long approvalId, Long claimId, Long managerId,
-                                        ClaimApproval.Decision decision, String comments,
-                                        LocalDateTime decidedAt) {
-        private static ClaimApprovalResponse from(ClaimApproval approval) {
-            return new ClaimApprovalResponse(approval.getApprovalId(), approval.getClaimId(),
-                    approval.getManagerId(), approval.getDecision(), approval.getComments(), approval.getDecidedAt());
-        }
+    public record ClaimApprovalRequest(@NotNull ClaimApproval.Decision decision, @Size(max = 500) String comments) { }
+    public record ClaimApprovalResponse(Long approvalId, Long claimId, Long managerId, ClaimApproval.Decision decision,
+                                        String comments, LocalDateTime decidedAt) {
+        static ClaimApprovalResponse from(ClaimApproval a) { return new ClaimApprovalResponse(a.getApprovalId(), a.getClaimId(), a.getManagerId(), a.getDecision(), a.getComments(), a.getDecidedAt()); }
+    }
+    public record ApprovalHistoryResponse(Long historyId, Long claimId, Long managerId, ClaimApproval.Decision decision,
+                                          String comments, LocalDateTime actionAt) {
+        static ApprovalHistoryResponse from(ApprovalHistory h) { return new ApprovalHistoryResponse(h.getHistoryId(), h.getClaimId(), h.getManagerId(), h.getDecision(), h.getComments(), h.getActionAt()); }
     }
 }
