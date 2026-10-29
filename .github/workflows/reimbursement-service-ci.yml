@@ -25,17 +25,19 @@ jobs:
     name: Build and Test Reimbursement Service
     runs-on: ubuntu-latest
 
+
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Java 27
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "27"
+          java-version: "21"
           cache: maven
-          cache-dependency-path: reimbursement/pom.xml
+
 
       - name: Build and run tests
         run: mvn -B -f reimbursement/pom.xml clean verify
