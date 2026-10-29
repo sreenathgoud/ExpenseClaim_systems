@@ -2,6 +2,7 @@ name: Reimbursement Service CI
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - "feature/**"
@@ -10,6 +11,7 @@ on:
     paths:
       - "reimbursement/**"
       - ".github/workflows/reimbursement-service-ci.yml"
+
   pull_request:
     branches:
       - development
@@ -23,36 +25,15 @@ jobs:
     name: Build and Test Reimbursement Service
     runs-on: ubuntu-latest
 
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: ${{ secrets.REIMBURSEMENT_DB_PASSWORD }}
-          MYSQL_DATABASE: reimbursement_db
-          MYSQL_ROOT_HOST: "%"
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-          --health-start-period=30s
-
-    env:
-      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/reimbursement_db
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: ${{ secrets.REIMBURSEMENT_DB_PASSWORD }}
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Set up Java 27
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "27"
           cache: maven
           cache-dependency-path: reimbursement/pom.xml
 
