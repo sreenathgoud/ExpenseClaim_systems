@@ -2,10 +2,13 @@
 package org.example.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.dto.ReimbursementRequestDTO;
+import org.example.dto.ReimbursementResponseDTO;
 import org.example.entity.Reimbursement;
 import org.example.service.ReimbursementService;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -16,18 +19,57 @@ public class ReimbursementController {
     private final ReimbursementService reimbursementService;
 
     @PostMapping
-    public Reimbursement createReimbursement(
-            @RequestBody Reimbursement reimbursement) {
-        return reimbursementService.createReimbursement(reimbursement);
+    public ReimbursementResponseDTO createReimbursement(
+            @RequestBody ReimbursementRequestDTO request) {
+
+        Reimbursement reimbursement =
+                reimbursementService.createReimbursement(request);
+
+        return convertToDTO(reimbursement);
     }
 
     @GetMapping
-    public List<Reimbursement> getAllReimbursements() {
-        return reimbursementService.getAllReimbursements();
+    public List<ReimbursementResponseDTO> getAllReimbursements() {
+
+        List<Reimbursement> reimbursements =
+                reimbursementService.getAllReimbursements();
+
+        List<ReimbursementResponseDTO> responseList = new ArrayList<>();
+
+        for (Reimbursement reimbursement : reimbursements) {
+            responseList.add(convertToDTO(reimbursement));
+        }
+
+        return responseList;
     }
 
     @GetMapping("/{id}")
-    public Reimbursement getReimbursementById(@PathVariable Long id) {
-        return reimbursementService.getReimbursementById(id);
+    public ReimbursementResponseDTO getReimbursementById(
+            @PathVariable Long id) {
+
+        Reimbursement reimbursement =
+                reimbursementService.getReimbursementById(id);
+
+        return convertToDTO(reimbursement);
+    }
+
+    private ReimbursementResponseDTO convertToDTO(
+            Reimbursement reimbursement) {
+
+        ReimbursementResponseDTO response = new ReimbursementResponseDTO();
+
+        response.setReimbursementId(reimbursement.getReimbursementId());
+        response.setClaimId(reimbursement.getClaimId());
+        response.setVerifiedBy(reimbursement.getVerifiedBy());
+        response.setFinanceStatus(
+                reimbursement.getFinanceStatus().name());
+        response.setRejectionReason(reimbursement.getRejectionReason());
+        response.setApprovedAmount(reimbursement.getApprovedAmount());
+        response.setPaymentStatus(
+                reimbursement.getPaymentStatus().name());
+        response.setCreatedAt(reimbursement.getCreatedAt());
+        response.setPaidAt(reimbursement.getPaidAt());
+
+        return response;
     }
 }
