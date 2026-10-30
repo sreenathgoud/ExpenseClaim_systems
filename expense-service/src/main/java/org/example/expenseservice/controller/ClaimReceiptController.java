@@ -45,4 +45,33 @@ public class ClaimReceiptController {
 
         return ResponseEntity.ok(receipts);
     }
+    @GetMapping("/{receiptId}/download")
+    public ResponseEntity<byte[]> downloadReceipt(
+            @PathVariable Long claimId,
+            @PathVariable Long receiptId,
+            @RequestParam Long employeeId) {
+
+        byte[] fileContent = claimReceiptService.downloadReceipt(
+                claimId, receiptId, employeeId);
+
+        return ResponseEntity.ok()
+                .header(
+                        org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"receipt-" + receiptId + "\"")
+                .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                .body(fileContent);
+    }
+
+    @DeleteMapping("/{receiptId}")
+    public ResponseEntity<Void> deleteReceipt(
+            @PathVariable Long claimId,
+            @PathVariable Long receiptId,
+            @RequestParam Long employeeId) {
+
+        claimReceiptService.deleteReceipt(
+                claimId, receiptId, employeeId);
+
+        return ResponseEntity.noContent().build();
+    }
+
 }

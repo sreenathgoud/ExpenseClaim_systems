@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -210,6 +211,141 @@ class ClaimReceiptServiceTest {
                 () -> claimReceiptService.getClaimReceipts(CLAIM_ID, EMPLOYEE_ID));
 
         verifyNoInteractions(claimReceiptRepository);
+    }
+
+    @Test
+    void downloadReceiptShouldReturnExistingReceiptBytes() throws IOException {
+        givenEmployeeOwnsDraftClaim();
+        byte[] expected = new byte[]{1, 2, 3, 4};
+        Path file = tempDir.resolve("download.pdf");
+        Files.write(file, expected);
+        when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
+                .thenReturn(Optional.of(receipt(501L, draftClaim, file.toString())));
+
+        byte[] actual = claimReceiptService.downloadReceipt(
+                CLAIM_ID, 501L, EMPLOYEE_ID);
+
+        assertArrayEquals(expected, actual);
+        verify(expenseClaimRepository)
+                .findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID);
+        verify(claimReceiptRepository)
+                .findByReceiptIdAndClaimClaimId(501L, CLAIM_ID);
+    }
+
+    @Test
+    void downloadReceiptShouldRejectReceiptFromDifferentClaim() {
+        givenEmployeeOwnsDraftClaim();
+        when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> claimReceiptService.downloadReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+    }
+
+    @Test
+    void downloadReceiptShouldRejectClaimNotOwnedByEmployee() {
+        when(expenseClaimRepository.findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> claimReceiptService.downloadReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+
+        verifyNoInteractions(claimReceiptRepository);
+    }
+
+    @Test
+    void downloadReceiptShouldRejectMissingFile() {
+        givenEmployeeOwnsDraftClaim();
+        Path missingFile = tempDir.resolve("missing.pdf");
+        when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
+                .thenReturn(Optional.of(receipt(
+                        501L, draftClaim, missingFile.toString())));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> claimReceiptService.downloadReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+
+        assertEquals("Receipt file does not exist", exception.getMessage());
+    }
+
+    @Test
+    void deleteReceiptShouldDeleteFileAndDatabaseRecord() throws IOException {
+        givenEmployeeOwnsDraftClaim();
+        Path file = tempDir.resolve("delete.pdf");
+        Files.write(file, new byte[]{1, 2, 3});
+        ClaimReceipt receipt = receipt(501L, draftClaim, file.toString());
+        when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
+                .thenReturn(Optional.of(receipt));
+
+        claimReceiptService.deleteReceipt(CLAIM_ID, 501L, EMPLOYEE_ID);
+
+        assertFalse(Files.exists(file));
+        verify(claimReceiptRepository).delete(receipt);
+        verify(claimReceiptRepository)
+                .findByReceiptIdAndClaimClaimId(501L, CLAIM_ID);
+        verify(expenseClaimRepository)
+                .findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID);
+    }
+
+    @Test
+    void deleteReceiptShouldRejectClaimNotOwnedByEmployee() {
+        when(expenseClaimRepository.findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> claimReceiptService.deleteReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+
+        verifyNoInteractions(claimReceiptRepository);
+    }
+
+    @Test
+    void deleteReceiptShouldRejectClaimThatIsNotDraft() {
+        ExpenseClaim submittedClaim = claimWithStatus(
+                ExpenseClaim.ClaimStatus.SUBMITTED);
+        when(expenseClaimRepository.findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID))
+                .thenReturn(Optional.of(submittedClaim));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> claimReceiptService.deleteReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+
+        verifyNoInteractions(claimReceiptRepository);
+    }
+
+    @Test
+    void deleteReceiptShouldRejectReceiptFromDifferentClaim() {
+        givenEmployeeOwnsDraftClaim();
+        when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> claimReceiptService.deleteReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+
+        verify(claimReceiptRepository, never()).delete(any(ClaimReceipt.class));
+    }
+
+    @Test
+    void deleteReceiptShouldNotDeleteDatabaseRecordWhenFileDeletionFails()
+            throws IOException {
+        givenEmployeeOwnsDraftClaim();
+        Path nonEmptyDirectory = Files.createDirectory(tempDir.resolve("receipt-dir"));
+        Files.write(nonEmptyDirectory.resolve("child.txt"), new byte[]{1});
+        ClaimReceipt receipt = receipt(
+                501L, draftClaim, nonEmptyDirectory.toString());
+        when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
+                .thenReturn(Optional.of(receipt));
+
+        assertThrows(IllegalStateException.class,
+                () -> claimReceiptService.deleteReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID));
+
+        verify(claimReceiptRepository, never()).delete(any(ClaimReceipt.class));
+        assertTrue(Files.exists(nonEmptyDirectory));
     }
 
     private void assertUploadSucceeds(

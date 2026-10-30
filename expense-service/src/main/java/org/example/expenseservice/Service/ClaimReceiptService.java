@@ -158,5 +158,61 @@ public class ClaimReceiptService {
             return null;
         }
     }
+    @Transactional(readOnly = true)
+    public byte[] downloadReceipt(
+            Long claimId, Long receiptId, Long employeeId) {
+
+        ExpenseClaim claim = findEmployeeClaim(claimId, employeeId);
+
+        ClaimReceipt receipt = claimReceiptRepository
+                .findByReceiptIdAndClaimClaimId(receiptId, claimId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Receipt not found"));
+
+        try {
+            Path filePath = Paths.get(receipt.getFilePath())
+                    .toAbsolutePath()
+                    .normalize();
+
+            if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
+                throw new IllegalArgumentException(
+                        "Receipt file does not exist");
+            }
+
+            return Files.readAllBytes(filePath);
+
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Unable to read receipt file", exception);
+        }
+    }
+    @Transactional
+    public void deleteReceipt(
+            Long claimId, Long receiptId, Long employeeId) {
+
+        ExpenseClaim claim = findEmployeeClaim(claimId, employeeId);
+
+        if (claim.getStatus() != ExpenseClaim.ClaimStatus.DRAFT) {
+            throw new IllegalArgumentException(
+                    "Receipts can only be deleted from draft claims");
+        }
+
+        ClaimReceipt receipt = claimReceiptRepository
+                .findByReceiptIdAndClaimClaimId(receiptId, claimId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Receipt not found"));
+
+        Path filePath = Paths.get(receipt.getFilePath())
+                .toAbsolutePath()
+                .normalize();
+
+        try {
+            Files.deleteIfExists(filePath);
+            claimReceiptRepository.delete(receipt);
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Unable to delete receipt file", exception);
+        }
+    }
 }
 
