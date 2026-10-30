@@ -13,6 +13,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.util.Optional;
 
@@ -25,7 +30,15 @@ class ClaimApprovalServiceTest {
     @Mock ClaimApprovalRepository approvals;
     @Mock ApprovalHistoryRepository history;
     @Mock PlatformTransactionManager transactionManager;
-    @InjectMocks ClaimApprovalService service;
+    private ClaimApprovalService service;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenReturn(new SimpleTransactionStatus());
+        TransactionTemplate transactionTemplate=new TransactionTemplate(transactionManager);
+        service = new ClaimApprovalService(approvals, history, transactionManager);
+    }
 
     @Test void createsSuccessfulApprovalAndMatchingHistory() {
         when(approvals.findByClaimId(7L)).thenReturn(Optional.empty());
@@ -121,7 +134,7 @@ class ClaimApprovalServiceTest {
                 () -> service.recordDecision(7L, 3L, ClaimApproval.Decision.APPROVED, null));
         verify(approvals).saveAndFlush(any());
         verify(history).save(any());
-        verify(transactionManager).rollback(null);
+        verify(transactionManager).rollback(any(TransactionStatus.class));
     }
 
     private static void assertBadRequest(org.junit.jupiter.api.function.Executable action) {
