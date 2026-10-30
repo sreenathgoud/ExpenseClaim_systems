@@ -1,11 +1,12 @@
 package org.example.expenseservice.dto;
 
-import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ExpenseClaimRequest {
 
@@ -15,10 +16,10 @@ public class ExpenseClaimRequest {
     @NotNull(message = "Claim date is required")
     private LocalDate claimDate;
 
-    @NotNull(message = "Claim amount is required")
-    @DecimalMin(value = "0.00", inclusive = false,
-            message = "Claim amount must be greater than zero")
-    private BigDecimal claimAmount;
+    @NotNull(message = "Expense items are required")
+    @Size(min = 1, message = "At least one expense item is required")
+    @Valid
+    private List<ExpenseClaimItemRequest> items = new ArrayList<>();
 
     public ExpenseClaimRequest() {
     }
@@ -39,11 +40,11 @@ public class ExpenseClaimRequest {
         this.claimDate = claimDate;
     }
 
-    public BigDecimal getClaimAmount() {
-        return claimAmount;
+    public List<ExpenseClaimItemRequest> getItems() {
+        return items;
     }
 
-    public void setClaimAmount(BigDecimal claimAmount) {
-        this.claimAmount = claimAmount;
+    public void setItems(List<ExpenseClaimItemRequest> items) {
+        this.items = items;
     }
 }
