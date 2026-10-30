@@ -3,11 +3,15 @@ package org.example.expenseservice.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+@Getter
+@Setter
 public class ExpenseClaimRequest {
 
     @Size(max = 2000, message = "Claim description cannot exceed 2000 characters")
@@ -24,27 +28,4 @@ public class ExpenseClaimRequest {
     public ExpenseClaimRequest() {
     }
 
-    public String getClaimDescription() {
-        return claimDescription;
-    }
-
-    public void setClaimDescription(String claimDescription) {
-        this.claimDescription = claimDescription;
-    }
-
-    public LocalDate getClaimDate() {
-        return claimDate;
-    }
-
-    public void setClaimDate(LocalDate claimDate) {
-        this.claimDate = claimDate;
-    }
-
-    public List<ExpenseClaimItemRequest> getItems() {
-        return items;
-    }
-
-    public void setItems(List<ExpenseClaimItemRequest> items) {
-        this.items = items;
-    }
 }
