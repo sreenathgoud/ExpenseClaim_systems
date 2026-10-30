@@ -1,0 +1,47 @@
+services:
+  user-service:
+    build: .
+    image: expense-claim/user-service:latest
+    ports:
+      - "8081:8081"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/user_db
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the environment or .env}
+      EUREKA_CLIENT_ENABLED: ${EUREKA_CLIENT_ENABLED:-false}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:-http://eureka-server:8761/eureka/}
+      JWT_ISSUER: ${JWT_ISSUER:-user-service}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-PT15M}
+      JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt-private-key
+      JWT_PUBLIC_KEY_LOCATION: file:/run/secrets/jwt-public-key
+      JWT_KEY_ID: ${JWT_KEY_ID:-user-service-key-1}
+    secrets:
+      - jwt-private-key
+      - jwt-public-key
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: user_db
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the environment or .env}
+    volumes:
+      - user-service-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  user-service-mysql-data:
+
+secrets:
+  jwt-private-key:
+    file: ${JWT_PRIVATE_KEY_FILE:?Set JWT_PRIVATE_KEY_FILE to the RSA PKCS#8 private key PEM file}
+  jwt-public-key:
+    file: ${JWT_PUBLIC_KEY_FILE:?Set JWT_PUBLIC_KEY_FILE to the RSA public key PEM file}
