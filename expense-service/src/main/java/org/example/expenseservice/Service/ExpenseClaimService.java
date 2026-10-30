@@ -18,8 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ExpenseClaimService {
@@ -43,6 +46,9 @@ public class ExpenseClaimService {
     public ExpenseClaimResponse createClaim(
             Long employeeId,
             ExpenseClaimRequest request) {
+
+        validateClaimItems(request);
+        validateDuplicateItems(request.getItems());
 
         ExpenseClaim claim = new ExpenseClaim();
 
@@ -68,6 +74,11 @@ public class ExpenseClaimService {
             claim.addItem(item);
 
             totalAmount = totalAmount.add(itemRequest.getAmount());
+        }
+
+        if (totalAmount.compareTo(new BigDecimal("1000000.00")) > 0) {
+            throw new IllegalArgumentException(
+                    "Total claim amount cannot exceed 1000000");
         }
 
         claim.setClaimAmount(totalAmount);
@@ -112,8 +123,11 @@ public class ExpenseClaimService {
 
         if (claim.getStatus() != ExpenseClaim.ClaimStatus.DRAFT) {
             throw new IllegalArgumentException(
-                    "Only DRAFT claims can be updated");
+                    "Only draft claims can be modified or deleted");
         }
+
+        validateClaimItems(request);
+        validateDuplicateItems(request.getItems());
 
         claim.setClaimDescription(request.getClaimDescription());
         claim.setClaimDate(request.getClaimDate());
@@ -141,6 +155,11 @@ public class ExpenseClaimService {
             totalAmount = totalAmount.add(itemRequest.getAmount());
         }
 
+        if (totalAmount.compareTo(new BigDecimal("1000000.00")) > 0) {
+            throw new IllegalArgumentException(
+                    "Total claim amount cannot exceed 1000000");
+        }
+
         claim.setClaimAmount(totalAmount);
 
         ExpenseClaim updatedClaim = expenseClaimRepository.save(claim);
@@ -156,7 +175,7 @@ public class ExpenseClaimService {
 
         if (claim.getStatus() != ExpenseClaim.ClaimStatus.DRAFT) {
             throw new IllegalArgumentException(
-                    "Only DRAFT claims can be deleted");
+                    "Only draft claims can be modified or deleted");
         }
 
         expenseClaimRepository.delete(claim);
@@ -231,6 +250,42 @@ public class ExpenseClaimService {
         return category;
     }
 
+    private void validateClaimItems(ExpenseClaimRequest request) {
+
+        if (request.getClaimDate() == null
+                || request.getClaimDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException(
+                    "Claim date is required and cannot be in the future");
+        }
+
+        List<ExpenseClaimItemRequest> items = request.getItems();
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "At least one expense item is required");
+        }
+
+        for (ExpenseClaimItemRequest item : items) {
+            if (item == null || item.getCategoryId() == null) {
+                throw new IllegalArgumentException(
+                        "Expense category is required");
+            }
+            if (item.getAmount() == null
+                    || item.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException(
+                        "Expense amount must be greater than zero");
+            }
+            if (item.getAmount().compareTo(new BigDecimal("500000.00")) > 0) {
+                throw new IllegalArgumentException(
+                        "Individual expense cannot exceed 500000");
+            }
+            if (item.getExpenseDate() == null
+                    || item.getExpenseDate().isAfter(LocalDate.now())) {
+                throw new IllegalArgumentException(
+                        "Expense date is required and cannot be in the future");
+            }
+        }
+    }
+
     // Convert ExpenseClaim entity to response DTO
     private ExpenseClaimResponse mapToResponse(ExpenseClaim claim) {
 
@@ -266,6 +321,26 @@ public class ExpenseClaimService {
         response.setItems(itemResponses);
 
         return response;
+    }
+    private void validateDuplicateItems(
+            List<ExpenseClaimItemRequest> items) {
+
+        Set<String> uniqueItems = new HashSet<>();
+
+        for (ExpenseClaimItemRequest item : items) {
+
+            String key = item.getCategoryId() + "|"
+                    + item.getExpenseDate() + "|"
+                    + item.getAmount() + "|"
+                    + (item.getDescription() == null
+                    ? ""
+                    : item.getDescription().trim().toLowerCase());
+
+            if (!uniqueItems.add(key)) {
+                throw new IllegalArgumentException(
+                        "Duplicate expense items are not allowed");
+            }
+        }
     }
 }
 

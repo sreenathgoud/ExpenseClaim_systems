@@ -2,6 +2,7 @@ package org.example.expenseservice.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -27,5 +28,10 @@ public class ExpenseClaimRequest {
 
     public ExpenseClaimRequest() {
     }
+
+
+    @NotNull(message = "Claim date is required")
+    @PastOrPresent(message = "Claim date cannot be in the future")
+    private LocalDate claimDate;
 
 }
