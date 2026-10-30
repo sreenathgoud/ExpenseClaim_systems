@@ -12,6 +12,24 @@ jobs:
     defaults:
       run:
         working-directory: approval-service
+    env:
+      APPROVAL_TEST_DB_HOST: 127.0.0.1
+      APPROVAL_TEST_DB_PORT: 3306
+      APPROVAL_TEST_DB_USERNAME: root
+      APPROVAL_TEST_DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: approval_test_db
+          MYSQL_ROOT_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
       - name: Check out repository
