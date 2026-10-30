@@ -24,7 +24,7 @@ public class GlobalExceptionHandler {
                     .body(Map.of("error", message));
         }
 
-        return ResponseEntity.status(HttpStatus.CONFLICT)
+        return ResponseEntity.badRequest()
                 .body(Map.of("error", message == null
                         ? "Invalid request"
                         : message));

@@ -2,7 +2,11 @@ package org.example.expenseservice.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
 
+@Getter
+@Setter
 public class ExpenseCategoryRequest {
 
     @NotBlank(message = "Category name is required")
@@ -12,19 +16,4 @@ public class ExpenseCategoryRequest {
     @Size(max = 255, message = "Description must not exceed 255 characters")
     private String description;
 
-    public String getCategoryName() {
-        return categoryName;
-    }
-
-    public void setCategoryName(String categoryName) {
-        this.categoryName = categoryName;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
 }
