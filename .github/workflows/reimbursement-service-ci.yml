@@ -8,17 +8,11 @@ on:
       - "feature/**"
       - development
       - main
-    paths:
-      - "reimbursement/**"
-      - ".github/workflows/reimbursement-service-ci.yml"
 
   pull_request:
     branches:
       - development
       - main
-    paths:
-      - "reimbursement/**"
-      - ".github/workflows/reimbursement-service-ci.yml"
 
 jobs:
   build:
