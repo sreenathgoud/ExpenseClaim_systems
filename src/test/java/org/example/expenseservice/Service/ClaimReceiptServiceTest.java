@@ -217,7 +217,8 @@ class ClaimReceiptServiceTest {
     void downloadReceiptShouldReturnExistingReceiptBytes() throws IOException {
         givenEmployeeOwnsDraftClaim();
         byte[] expected = new byte[]{1, 2, 3, 4};
-        Path file = tempDir.resolve("download.pdf");
+        Path file = tempDir.resolve("receipts").resolve("download.pdf");
+        Files.createDirectories(file.getParent());
         Files.write(file, expected);
         when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
                 .thenReturn(Optional.of(receipt(501L, draftClaim, file.toString())));
@@ -258,7 +259,7 @@ class ClaimReceiptServiceTest {
     @Test
     void downloadReceiptShouldRejectMissingFile() {
         givenEmployeeOwnsDraftClaim();
-        Path missingFile = tempDir.resolve("missing.pdf");
+        Path missingFile = tempDir.resolve("receipts").resolve("missing.pdf");
         when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
                 .thenReturn(Optional.of(receipt(
                         501L, draftClaim, missingFile.toString())));
@@ -274,7 +275,8 @@ class ClaimReceiptServiceTest {
     @Test
     void deleteReceiptShouldDeleteFileAndDatabaseRecord() throws IOException {
         givenEmployeeOwnsDraftClaim();
-        Path file = tempDir.resolve("delete.pdf");
+        Path file = tempDir.resolve("receipts").resolve("delete.pdf");
+        Files.createDirectories(file.getParent());
         Files.write(file, new byte[]{1, 2, 3});
         ClaimReceipt receipt = receipt(501L, draftClaim, file.toString());
         when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
@@ -333,7 +335,10 @@ class ClaimReceiptServiceTest {
     void deleteReceiptShouldNotDeleteDatabaseRecordWhenFileDeletionFails()
             throws IOException {
         givenEmployeeOwnsDraftClaim();
-        Path nonEmptyDirectory = Files.createDirectory(tempDir.resolve("receipt-dir"));
+        Path receiptDirectory = tempDir.resolve("receipts");
+        Files.createDirectories(receiptDirectory);
+        Path nonEmptyDirectory = Files.createDirectory(
+                receiptDirectory.resolve("receipt-dir"));
         Files.write(nonEmptyDirectory.resolve("child.txt"), new byte[]{1});
         ClaimReceipt receipt = receipt(
                 501L, draftClaim, nonEmptyDirectory.toString());

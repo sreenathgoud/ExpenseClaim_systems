@@ -1,17 +1,13 @@
 package org.example.expenseservice.dto;
 
-import lombok.Getter;
-import lombok.Setter;
 
-import java.time.LocalDateTime;
 
-@Getter
-@Setter
-@NoArgsConstructor
+import lombok.Data;
+
+@Data // This automatically generates setFilePath(), setReceiptId(), etc.
 public class ClaimReceiptResponse {
     private Long receiptId;
     private Long claimId;
+    private String filePath;
     private String fileName;
-    private String contentType;
-    private LocalDateTime uploadedAt;
 }

@@ -4,14 +4,10 @@ import org.example.expenseservice.Repository.ExpenseClaimRepository;
 import org.example.expenseservice.Repository.ExpenseCategoryRepository;
 import org.example.expenseservice.Repository.ClaimReceiptRepository;
 
+import org.example.expenseservice.dto.*;
 import org.example.expenseservice.entity.ExpenseClaim;
 import org.example.expenseservice.entity.ClaimItem;
 import org.example.expenseservice.entity.ExpenseCategory;
-
-import org.example.expenseservice.dto.ExpenseClaimRequest;
-import org.example.expenseservice.dto.ExpenseClaimItemRequest;
-import org.example.expenseservice.dto.ExpenseClaimResponse;
-import org.example.expenseservice.dto.ExpenseClaimItemResponse;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -222,7 +218,7 @@ public class ExpenseClaimService {
     }
 
     // Find claim by claim ID and employee ID
-    private ExpenseClaim findEmployeeClaim(
+    public ExpenseClaim findEmployeeClaim(
             Long claimId,
             Long employeeId) {
 
