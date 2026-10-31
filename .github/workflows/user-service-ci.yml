@@ -1,30 +1,23 @@
-
-name: User Service CI
+﻿name: User Service CI/CD
 
 on:
   workflow_dispatch:
 
   push:
     branches:
-      - "feature/**"
-      - development
-      - main
-    paths:
-      - "user-service/**"
-      - ".github/workflows/user-service-ci.yml"
-
-  pull_request:
-    branches:
-      - development
-      - main
+      - feature/user-service
     paths:
       - "user-service/**"
       - ".github/workflows/user-service-ci.yml"
 
 jobs:
-  build:
-    name: Build and Test User Service
+  build-and-push:
+    name: Build, Test and Push User Service
     runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout code
@@ -40,3 +33,23 @@ jobs:
       - name: Build and run tests
         working-directory: user-service
         run: chmod +x mvnw && ./mvnw -B clean verify
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Docker image
+        working-directory: user-service
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: expense-claim-system
+          IMAGE_TAG: user-service-latest
+        run: |
+          docker build -t $REGISTRY/$REPOSITORY:$IMAGE_TAG .
+          docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
