@@ -1,17 +1,18 @@
 package org.example.controller;
 
-import org.example.dto.UserRequestDto;
+import jakarta.validation.Valid;
+import org.example.dto.PasswordChangeRequestDto;
+import org.example.dto.UserAccessUpdateRequestDto;
+import org.example.dto.UserProfileUpdateRequestDto;
 import org.example.dto.UserResponseDto;
-import org.example.entity.User;
 import org.example.mapper.UserMapper;
 import org.example.service.UserService;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import jakarta.validation.Valid;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/users")
@@ -25,63 +26,66 @@ public class UserController {
         this.userMapper = userMapper;
     }
 
-    // Create user
-    @PostMapping
-    public ResponseEntity<UserResponseDto> createUser(
-            @Valid @RequestBody UserRequestDto user) {
-
-        User savedUser = userService.createUser(user);
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(userMapper.toResponse(savedUser));
+    @GetMapping("/me")
+    public UserResponseDto getCurrentUser(@AuthenticationPrincipal Jwt jwt) {
+        return userMapper.toResponse(userService.getUserById(currentUserId(jwt)));
     }
 
-    // Get all users
-    @GetMapping
-    public ResponseEntity<List<UserResponseDto>> getAllUsers() {
-        return ResponseEntity.ok(userService.getAllUsers().stream()
-                .map(userMapper::toResponse).collect(Collectors.toList()));
+    @PutMapping("/me")
+    public UserResponseDto updateCurrentUser(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody UserProfileUpdateRequestDto request
+    ) {
+        return userMapper.toResponse(userService.updateUser(currentUserId(jwt), request));
     }
 
-    // Get user by ID
-    @GetMapping("/{id}")
-    public ResponseEntity<UserResponseDto> getUserById(
-            @PathVariable Long id) {
-
-        return ResponseEntity.ok(
-                userMapper.toResponse(userService.getUserById(id))
-        );
-    }
-
-    // Get user by username
-    @GetMapping("/username/{username}")
-    public ResponseEntity<UserResponseDto> getUserByUsername(
-            @PathVariable String username) {
-
-        return ResponseEntity.ok(
-                userMapper.toResponse(userService.getUserByUsername(username))
-        );
-    }
-
-    // Update user
-    @PutMapping("/{id}")
-    public ResponseEntity<UserResponseDto> updateUser(
-            @PathVariable Long id,
-            @Valid @RequestBody UserRequestDto user) {
-
-        return ResponseEntity.ok(
-                userMapper.toResponse(userService.updateUser(id, user))
-        );
-    }
-
-    // Delete user
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteUser(
-            @PathVariable Long id) {
-
-        userService.deleteUser(id);
-
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changeCurrentPassword(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody PasswordChangeRequestDto request
+    ) {
+        userService.changePassword(currentUserId(jwt), request);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping
+    public List<UserResponseDto> getAllUsers() {
+        return userService.getAllUsers().stream().map(userMapper::toResponse).toList();
+    }
+
+    @GetMapping("/{id}")
+    public UserResponseDto getUserById(@PathVariable Long id) {
+        return userMapper.toResponse(userService.getUserById(id));
+    }
+
+    @GetMapping("/username/{username}")
+    public UserResponseDto getUserByUsername(@PathVariable String username) {
+        return userMapper.toResponse(userService.getUserByUsername(username));
+    }
+
+    @PutMapping("/{id}")
+    public UserResponseDto updateUser(
+            @PathVariable Long id,
+            @Valid @RequestBody UserProfileUpdateRequestDto request
+    ) {
+        return userMapper.toResponse(userService.updateUser(id, request));
+    }
+
+    @PatchMapping("/{id}/access")
+    public UserResponseDto updateUserAccess(
+            @PathVariable Long id,
+            @Valid @RequestBody UserAccessUpdateRequestDto request
+    ) {
+        return userMapper.toResponse(userService.updateAccess(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
+        userService.deleteUser(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    private Long currentUserId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }
