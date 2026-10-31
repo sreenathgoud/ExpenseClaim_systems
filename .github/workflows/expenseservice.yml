@@ -27,4 +27,4 @@ jobs:
           cache: maven
 
       - name: Build and test Expense Service
-        run: mvn -f expense-service/pom.xml clean verify
+        run: mvn clean verify
