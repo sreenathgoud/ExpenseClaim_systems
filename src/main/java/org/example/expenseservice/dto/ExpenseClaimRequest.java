@@ -19,13 +19,19 @@ public class ExpenseClaimRequest {
     private String claimDescription;
 
     @NotNull(message = "Claim date is required")
-    @PastOrPresent(message = "Claim date cannot be in the future")
     private LocalDate claimDate;
 
     @NotNull(message = "Expense items are required")
     @Size(min = 1, message = "At least one expense item is required")
-    private List<@Valid ExpenseClaimItemRequest> items = new ArrayList<>();
+    @Valid
+    private List<ExpenseClaimItemRequest> items = new ArrayList<>();
 
     public ExpenseClaimRequest() {
     }
+
+
+    @NotNull(message = "Claim date is required")
+    @PastOrPresent(message = "Claim date cannot be in the future")
+    private LocalDate claimDate;
+
 }

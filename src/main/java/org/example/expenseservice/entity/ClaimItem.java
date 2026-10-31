@@ -1,4 +1,4 @@
-package org.example.expenseservice.entity;
+package  org.example.expenseservice.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;

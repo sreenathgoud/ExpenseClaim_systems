@@ -1,8 +1,10 @@
 package org.example.expenseservice.dto;
 
+
+
+import org.example.expenseservice.entity.ExpenseClaim;
 import lombok.Getter;
 import lombok.Setter;
-import org.example.expenseservice.entity.ExpenseClaim;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,6 +15,7 @@ import java.util.List;
 @Getter
 @Setter
 public class ExpenseClaimResponse {
+
     private Long claimId;
     private Long employeeId;
     private String claimDescription;
@@ -22,7 +25,7 @@ public class ExpenseClaimResponse {
     private LocalDateTime submittedAt;
     private LocalDateTime createdAt;
     private List<ExpenseClaimItemResponse> items = new ArrayList<>();
-
     public ExpenseClaimResponse() {
     }
+
 }

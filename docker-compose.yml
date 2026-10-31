@@ -1,7 +1,8 @@
-
 services:
   expense-service:
-    build: .
+    build:
+      context: ./expense-service
+      dockerfile: Dockerfile
     container_name: expense-service
     ports:
       - "8082:8082"

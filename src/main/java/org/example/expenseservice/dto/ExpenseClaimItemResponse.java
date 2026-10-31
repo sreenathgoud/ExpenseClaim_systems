@@ -9,6 +9,7 @@ import java.time.LocalDate;
 @Getter
 @Setter
 public class ExpenseClaimItemResponse {
+
     private Long itemId;
     private Long categoryId;
     private String categoryName;
@@ -18,4 +19,5 @@ public class ExpenseClaimItemResponse {
 
     public ExpenseClaimItemResponse() {
     }
+
 }

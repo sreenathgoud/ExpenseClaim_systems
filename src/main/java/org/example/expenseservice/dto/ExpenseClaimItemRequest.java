@@ -1,10 +1,6 @@
 package org.example.expenseservice.dto;
 
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -24,14 +20,20 @@ public class ExpenseClaimItemRequest {
     @NotNull(message = "Expense amount is required")
     @DecimalMin(value = "0.00", inclusive = false,
             message = "Expense amount must be greater than zero")
-    @DecimalMax(value = "500000.00",
-            message = "Individual expense cannot exceed 500000")
     private BigDecimal amount;
 
     @NotNull(message = "Expense date is required")
-    @PastOrPresent(message = "Expense date cannot be in the future")
     private LocalDate expenseDate;
 
     public ExpenseClaimItemRequest() {
     }
+    @NotNull(message = "Expense date is required")
+    @PastOrPresent(message = "Expense date cannot be in the future")
+    private LocalDate expenseDate;
+    @NotNull(message = "Expense amount is required")
+    @DecimalMin(value = "0.00", inclusive = false,
+            message = "Expense amount must be greater than zero")
+    @DecimalMax(value = "500000.00",
+            message = "Individual expense cannot exceed 500000")
+    private BigDecimal amount;
 }
