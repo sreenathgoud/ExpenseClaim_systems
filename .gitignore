@@ -9,3 +9,11 @@ target/
 .env
 application-local.properties
 application-local.yml
+
+deployment/expense-test.env
+
+deployment/.env.dev
+
+# Deployment environment files and secrets
+deployment/.env.*
+deployment/*.env

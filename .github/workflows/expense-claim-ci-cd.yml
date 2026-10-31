@@ -1,0 +1,475 @@
+name: Expense Claim System CI/CD
+
+on:
+  push:
+    branches:
+      - "feature/**"
+      - development
+      - main
+  pull_request:
+    branches:
+      - development
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.service }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - apigateway-service
+          - approval-service
+          - discover-server
+          - expense-service
+          - reimbursement
+          - user-service
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+
+      - name: Build and test
+        if: matrix.service != 'discover-server'
+        working-directory: ${{ matrix.service }}
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B clean verify
+
+      - name: Verify Discovery Server
+        if: matrix.service == 'discover-server'
+        working-directory: discover-server
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B clean verify '-Deureka.client.enabled=false'
+
+      - name: Build Docker image
+        working-directory: ${{ matrix.service }}
+        run: |
+          docker build \
+            -t expense-claim/${{ matrix.service }}:${{ github.sha }} .
+
+  changes:
+    name: Detect changed services
+    if: github.event_name == 'push' && (github.ref_name == 'development' || github.ref_name == 'main')
+    needs: verify
+    runs-on: ubuntu-latest
+
+    outputs:
+      services: ${{ steps.detect.outputs.services }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed services
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.sha }}"
+
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+            FILES="deployment/"
+          else
+            FILES="$(git diff --name-only "$BEFORE" "$AFTER")"
+          fi
+
+          ALL_SERVICES=(
+            apigateway-service
+            approval-service
+            discover-server
+            expense-service
+            reimbursement
+            user-service
+          )
+
+          SERVICES=()
+
+          # Deployment files and shared root build configuration affect all services.
+          if echo "$FILES" | grep -Eq '^(deployment/|pom.xml$|\.github/workflows/expense-claim-ci-cd\.yml$)'; then
+            SERVICES=("${ALL_SERVICES[@]}")
+          else
+            for SERVICE in "${ALL_SERVICES[@]}"; do
+              if echo "$FILES" | grep -q "^${SERVICE}/"; then
+                SERVICES+=("$SERVICE")
+              fi
+            done
+          fi
+
+          JSON="$(printf '%s\n' "${SERVICES[@]}" | jq -R . | jq -s -c .)"
+
+          echo "services=$JSON" >> "$GITHUB_OUTPUT"
+          echo "Changed services: $JSON"
+
+  publish:
+    name: Publish ${{ matrix.service }} to Docker Hub
+    if: needs.changes.outputs.services != '[]' && needs.changes.outputs.services != ''
+    needs: changes
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - apigateway-service
+          - approval-service
+          - discover-server
+          - expense-service
+          - reimbursement
+          - user-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Docker Hub login
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Resolve Docker Hub repository
+        id: image
+        shell: bash
+        run: |
+          SERVICE="${{ matrix.service }}"
+
+          if [[ "$SERVICE" == "reimbursement" ]]; then
+            IMAGE="reimbursement-service"
+          else
+            IMAGE="$SERVICE"
+          fi
+
+          echo "name=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ steps.image.outputs.name }}:${{ github.sha }}
+
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    if: needs.changes.outputs.services != '[]' && needs.changes.outputs.services != ''
+    needs:
+      - changes
+      - publish
+
+    runs-on: ubuntu-latest
+
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+
+    concurrency:
+      group: expense-claim-${{ github.ref_name }}
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          : "${SSH_KEY:?Missing EC2_SSH_KEY}"
+          : "${KNOWN_HOSTS:?Missing EC2_KNOWN_HOSTS}"
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          ssh-keygen -y -f "$HOME/.ssh/deploy_key" >/dev/null
+
+      - name: Prepare deployment files
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          DEPLOY_ENV_FILE: ${{ secrets.DEPLOY_ENV_FILE }}
+          SHA: ${{ github.sha }}
+          SERVICES_JSON: ${{ needs.changes.outputs.services }}
+          PROJECT: expense-claim-${{ github.ref_name == 'main' && 'production' || 'development' }}
+          GATEWAY_PORT: ${{ github.ref_name == 'main' && '8081' || '8080' }}
+
+        run: |
+          set -euo pipefail
+
+          : "${EC2_HOST:?Missing EC2_HOST}"
+          : "${EC2_USERNAME:?Missing EC2_USERNAME}"
+          : "${DEPLOY_ENV_FILE:?Missing DEPLOY_ENV_FILE}"
+
+          ENV_FILE="$RUNNER_TEMP/deployment.env"
+          printf '%s\n' "$DEPLOY_ENV_FILE" > "$ENV_FILE"
+          chmod 600 "$ENV_FILE"
+
+          echo "GATEWAY_HOST_PORT=$GATEWAY_PORT" >> "$ENV_FILE"
+
+          DIR="expense-claim/$PROJECT"
+
+          # Back up the previous deployment configuration.
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$EC2_USERNAME@$EC2_HOST" \
+            "mkdir -p \"\$HOME/$DIR\" &&
+             if [ -f \"\$HOME/$DIR/.env\" ]; then
+               cp \"\$HOME/$DIR/.env\" \"\$HOME/$DIR/.env.previous\";
+             else
+               rm -f \"\$HOME/$DIR/.env.previous\";
+             fi &&
+             if [ -f \"\$HOME/$DIR/docker-compose.yml\" ]; then
+               cp \"\$HOME/$DIR/docker-compose.yml\" \"\$HOME/$DIR/docker-compose.yml.previous\";
+             else
+               rm -f \"\$HOME/$DIR/docker-compose.yml.previous\";
+             fi"
+
+          # Copy the Compose file and environment configuration.
+          scp -i "$HOME/.ssh/deploy_key" \
+            -o StrictHostKeyChecking=yes \
+            deployment/docker-compose.yml \
+            "$EC2_USERNAME@$EC2_HOST:$DIR/docker-compose.yml"
+
+          scp -i "$HOME/.ssh/deploy_key" \
+            -o StrictHostKeyChecking=yes \
+            "$ENV_FILE" \
+            "$EC2_USERNAME@$EC2_HOST:$DIR/.env"
+
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$EC2_USERNAME@$EC2_HOST" \
+            "chmod 600 \"\$HOME/$DIR/.env\""
+
+          SERVICES="$(echo "$SERVICES_JSON" | jq -r '.[]' | xargs)"
+
+          # Assign the new SHA only to changed services.
+          # Preserve the last deployed SHA for unchanged services.
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$EC2_USERNAME@$EC2_HOST" \
+            "PROJECT='$PROJECT' SHA='$SHA' SERVICES='$SERVICES' bash -s" <<'REMOTE'
+          set -euo pipefail
+
+          cd "$HOME/expense-claim/$PROJECT"
+
+          sed -i \
+            -e '/^USER_IMAGE_TAG=/d' \
+            -e '/^EXPENSE_IMAGE_TAG=/d' \
+            -e '/^APPROVAL_IMAGE_TAG=/d' \
+            -e '/^REIMBURSEMENT_IMAGE_TAG=/d' \
+            -e '/^DISCOVER_IMAGE_TAG=/d' \
+            -e '/^APIGATEWAY_IMAGE_TAG=/d' \
+            .env
+
+          set_tag() {
+            SERVICE="$1"
+            KEY="$2"
+
+            if [[ " $SERVICES " == *" $SERVICE "* ]]; then
+              TAG="$SHA"
+            elif [ -f .env.previous ]; then
+              TAG="$(grep "^${KEY}=" .env.previous | tail -n 1 | cut -d= -f2- || true)"
+              TAG="${TAG:-$SHA}"
+            else
+              TAG="$SHA"
+            fi
+
+            printf '%s=%s\n' "$KEY" "$TAG" >> .env
+          }
+
+          set_tag user-service USER_IMAGE_TAG
+          set_tag expense-service EXPENSE_IMAGE_TAG
+          set_tag approval-service APPROVAL_IMAGE_TAG
+          set_tag reimbursement REIMBURSEMENT_IMAGE_TAG
+          set_tag discover-server DISCOVER_IMAGE_TAG
+          set_tag apigateway-service APIGATEWAY_IMAGE_TAG
+
+          chmod 600 .env
+          REMOTE
+
+      - name: Pull and deploy services
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PROJECT: expense-claim-${{ github.ref_name == 'main' && 'production' || 'development' }}
+          SERVICES_JSON: ${{ needs.changes.outputs.services }}
+
+        run: |
+          set -euo pipefail
+
+          : "${DOCKERHUB_TOKEN:?Missing DOCKERHUB_TOKEN}"
+          : "${DOCKERHUB_USERNAME:?Missing DOCKERHUB_USERNAME}"
+
+          SERVICES="$(echo "$SERVICES_JSON" | jq -r '.[]' | xargs)"
+          [ -n "$SERVICES" ] || exit 0
+
+          REMOTE_SCRIPT="$RUNNER_TEMP/deploy.sh"
+
+          cat > "$REMOTE_SCRIPT" <<'REMOTE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          PROJECT="${PROJECT:?Missing project}"
+          SERVICES="${SERVICES:?Missing services}"
+
+          DIR="$HOME/expense-claim/$PROJECT"
+          cd "$DIR"
+
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+
+          SCRIPT_PATH="$DIR/.deploy-expense-claim.sh"
+
+          cleanup() {
+            rm -rf "$DOCKER_CONFIG"
+            rm -f "$SCRIPT_PATH"
+          }
+          trap cleanup EXIT
+
+          # The Docker Hub token is received through SSH stdin.
+          docker login \
+            --username "$DOCKERHUB_USERNAME" \
+            --password-stdin
+
+          if [ ! -f .initialized ]; then
+            echo "First deployment: starting all six services"
+            DEPLOY_SERVICES="discover-server user-service expense-service approval-service reimbursement apigateway-service"
+            FIRST_DEPLOY=true
+          else
+            echo "Existing deployment: updating changed services only"
+            DEPLOY_SERVICES="$SERVICES"
+            FIRST_DEPLOY=false
+          fi
+
+          DEPLOY_FAILED=false
+
+          echo "Pulling selected Docker images..."
+          if ! docker compose --project-name "$PROJECT" pull $DEPLOY_SERVICES; then
+            echo "Image pull failed."
+            DEPLOY_FAILED=true
+          fi
+
+          if [ "$DEPLOY_FAILED" = false ]; then
+            echo "Starting selected services..."
+
+            if [ "$FIRST_DEPLOY" = true ]; then
+              if ! docker compose --project-name "$PROJECT" up -d; then
+                echo "Initial service startup failed."
+                DEPLOY_FAILED=true
+              fi
+            else
+              if ! docker compose --project-name "$PROJECT" up -d --no-deps $DEPLOY_SERVICES; then
+                echo "Service update failed."
+                DEPLOY_FAILED=true
+              fi
+            fi
+          fi
+
+          # Confirm that each selected container reaches running state.
+          if [ "$DEPLOY_FAILED" = false ]; then
+            for SERVICE in $DEPLOY_SERVICES; do
+              RUNNING=false
+
+              for ATTEMPT in $(seq 1 60); do
+                CID="$(docker compose --project-name "$PROJECT" ps -q "$SERVICE" || true)"
+
+                if [ -n "$CID" ] &&
+                   [ "$(docker inspect -f '{{.State.Status}}' "$CID" 2>/dev/null || true)" = "running" ]; then
+                  RUNNING=true
+                  break
+                fi
+
+                sleep 3
+              done
+
+              if [ "$RUNNING" != true ]; then
+                echo "Service failed to reach running state: $SERVICE"
+                DEPLOY_FAILED=true
+                break
+              fi
+            done
+          fi
+
+          # Roll back if pulling, starting, or container verification failed.
+          if [ "$DEPLOY_FAILED" = true ]; then
+            echo "Deployment failed. Starting rollback."
+
+            if [ -f .env.previous ] && [ -f docker-compose.yml.previous ]; then
+              cp .env.previous .env
+              cp docker-compose.yml.previous docker-compose.yml
+              chmod 600 .env
+
+              echo "Pulling previous image versions..."
+              if docker compose --project-name "$PROJECT" pull $DEPLOY_SERVICES; then
+                echo "Restoring previous services..."
+                if docker compose --project-name "$PROJECT" up -d --no-deps $DEPLOY_SERVICES; then
+                  echo "Rollback commands completed."
+                else
+                  echo "ERROR: Rollback service startup failed."
+                fi
+              else
+                echo "ERROR: Could not pull previous images. Rollback is incomplete."
+              fi
+            else
+              echo "No previous deployment exists. Removing this first deployment."
+              docker compose --project-name "$PROJECT" down || true
+            fi
+
+            docker compose --project-name "$PROJECT" ps || true
+            exit 1
+          fi
+
+          if [ "$FIRST_DEPLOY" = true ]; then
+            touch .initialized
+          fi
+
+          docker compose --project-name "$PROJECT" ps
+          echo "Deployment containers are running."
+          REMOTE
+
+          chmod 600 "$REMOTE_SCRIPT"
+
+          REMOTE_PATH="expense-claim/$PROJECT/.deploy-expense-claim.sh"
+
+          scp -i "$HOME/.ssh/deploy_key" \
+            -o StrictHostKeyChecking=yes \
+            "$REMOTE_SCRIPT" \
+            "$EC2_USERNAME@$EC2_HOST:$REMOTE_PATH"
+
+          # SSH runs the script from the correct EC2 directory.
+          # The token is passed through stdin, not as a command-line argument.
+          printf '%s' "$DOCKERHUB_TOKEN" |
+            ssh -i "$HOME/.ssh/deploy_key" \
+              -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              "$EC2_USERNAME@$EC2_HOST" \
+              "cd \"\$HOME/expense-claim/$PROJECT\" && DOCKERHUB_USERNAME='$DOCKERHUB_USERNAME' PROJECT='$PROJECT' SERVICES='$SERVICES' bash .deploy-expense-claim.sh"
