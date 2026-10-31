@@ -9,3 +9,10 @@ target/
 .env
 application-local.properties
 application-local.yml
+
+# Local deployment environment files
+deployment/.env.*
+deployment/*.env
+
+# JWT private and public keys
+user-service/keys/
