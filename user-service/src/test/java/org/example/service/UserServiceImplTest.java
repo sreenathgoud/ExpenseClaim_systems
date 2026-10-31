@@ -1,18 +1,20 @@
 package org.example.service;
 
-import org.example.dto.UserRequestDto;
+import org.example.dto.PasswordChangeRequestDto;
+import org.example.dto.UserAccessUpdateRequestDto;
+import org.example.dto.UserProfileUpdateRequestDto;
 import org.example.entity.User;
 import org.example.exception.DuplicateUsernameException;
 import org.example.exception.UserNotFoundException;
 import org.example.mapper.UserMapper;
 import org.example.repository.UserRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,42 +36,6 @@ class UserServiceImplTest {
 
     @InjectMocks
     private UserServiceImpl userService;
-
-    private UserRequestDto request;
-
-    @BeforeEach
-    void setUp() {
-        request = new UserRequestDto("alice", "plain-password", User.Role.EMPLOYEE, true);
-    }
-
-    @Test
-    void createUserMapsRequestEncodesPasswordAndSaves() {
-        User mappedUser = new User();
-        User savedUser = new User();
-        when(userRepository.existsByUsername("alice")).thenReturn(false);
-        when(userMapper.toEntity(request)).thenReturn(mappedUser);
-        when(passwordEncoder.encode("plain-password")).thenReturn("bcrypt-hash");
-        when(userRepository.save(mappedUser)).thenReturn(savedUser);
-
-        User result = userService.createUser(request);
-
-        assertSame(savedUser, result);
-        assertEquals("bcrypt-hash", mappedUser.getPasswordHash());
-        verify(userRepository).existsByUsername("alice");
-        verify(userMapper).toEntity(request);
-        verify(userRepository).save(mappedUser);
-    }
-
-    @Test
-    void createUserRejectsDuplicateUsername() {
-        when(userRepository.existsByUsername("alice")).thenReturn(true);
-
-        assertThrows(DuplicateUsernameException.class, () -> userService.createUser(request));
-
-        verify(userMapper, never()).toEntity(any());
-        verify(userRepository, never()).save(any());
-        verifyNoInteractions(passwordEncoder);
-    }
 
     @Test
     void getUserByIdReturnsUser() {
@@ -110,11 +76,13 @@ class UserServiceImplTest {
     }
 
     @Test
-    void updateUserUpdatesAndSavesExistingUser() {
+    void updateUserUpdatesUsernameAndSaves() {
         User existingUser = new User();
         existingUser.setUserId(7L);
         existingUser.setUsername("alice");
+        UserProfileUpdateRequestDto request = new UserProfileUpdateRequestDto("alice-new");
         when(userRepository.findById(7L)).thenReturn(Optional.of(existingUser));
+        when(userRepository.existsByUsername("alice-new")).thenReturn(false);
         when(userRepository.save(existingUser)).thenReturn(existingUser);
 
         User result = userService.updateUser(7L, request);
@@ -122,19 +90,65 @@ class UserServiceImplTest {
         assertSame(existingUser, result);
         verify(userMapper).updateEntity(request, existingUser);
         verify(userRepository).save(existingUser);
-        verify(passwordEncoder).encode("plain-password");
+        verifyNoInteractions(passwordEncoder);
     }
 
     @Test
     void updateUserRejectsUsernameOwnedByAnotherUser() {
         User existingUser = new User();
         existingUser.setUsername("old-name");
+        UserProfileUpdateRequestDto request = new UserProfileUpdateRequestDto("alice");
         when(userRepository.findById(7L)).thenReturn(Optional.of(existingUser));
         when(userRepository.existsByUsername("alice")).thenReturn(true);
 
         assertThrows(DuplicateUsernameException.class, () -> userService.updateUser(7L, request));
 
         verify(userMapper, never()).updateEntity(any(), any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void updateAccessChangesRoleAndActiveState() {
+        User user = new User();
+        user.setRole(User.Role.EMPLOYEE);
+        user.setActive(true);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        User result = userService.updateAccess(
+                7L,
+                new UserAccessUpdateRequestDto(User.Role.MANAGER, false));
+
+        assertSame(user, result);
+        assertEquals(User.Role.MANAGER, user.getRole());
+        assertFalse(user.isActive());
+    }
+
+    @Test
+    void changePasswordRequiresCurrentPasswordAndSavesHash() {
+        User user = new User();
+        user.setPasswordHash("old-hash");
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-password", "old-hash")).thenReturn(true);
+        when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
+
+        userService.changePassword(7L, new PasswordChangeRequestDto("old-password", "new-password"));
+
+        assertEquals("new-hash", user.getPasswordHash());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void changePasswordRejectsIncorrectCurrentPassword() {
+        User user = new User();
+        user.setPasswordHash("old-hash");
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-password", "old-hash")).thenReturn(false);
+
+        assertThrows(ResponseStatusException.class, () -> userService.changePassword(
+                7L,
+                new PasswordChangeRequestDto("wrong-password", "new-password")));
+
         verify(userRepository, never()).save(any());
     }
 
