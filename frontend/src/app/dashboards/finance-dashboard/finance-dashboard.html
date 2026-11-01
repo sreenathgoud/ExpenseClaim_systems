@@ -4,7 +4,7 @@
     <nav class="menu" aria-label="Finance navigation">
       <a class="menu-item active" routerLink="/finance-dashboard">Dashboard</a>
       <a class="menu-item" routerLink="/finance/verify-claims">Verify Claims</a>
-      <a class="menu-item" routerLink="/finance/reimbursement-details/7001">Reimbursement Details</a>
+      <a class="menu-item" routerLink="/finance/verify-claims">Reimbursement Details</a>
       <span class="menu-item unavailable" aria-disabled="true">Payment History</span>
     </nav>
     <div class="sidebar-bottom"><span class="menu-item unavailable" aria-disabled="true">Logout</span></div>
@@ -19,8 +19,11 @@
       <div class="user-info"><div class="user-avatar">F</div><span>Finance Executive</span></div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">Sample reimbursement records are shown. Live finance data is not connected.</div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading finance data…</div>
     }
 
     <section class="summary-cards" aria-label="Finance summary">
@@ -32,7 +35,7 @@
     </section>
 
     <section class="finance-card">
-      <div class="section-heading"><div><h2>Recent Reimbursements</h2><p>Sample records from the reimbursements table.</p></div></div>
+      <div class="section-heading"><div><h2>Recent Reimbursements</h2><p>Records from the reimbursement service.</p></div></div>
       <div class="table-responsive">
         <table class="table table-hover align-middle">
           <thead><tr>
@@ -57,7 +60,7 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="8" class="empty-state">No reimbursement records to display.</td></tr>
+              <tr><td colspan="8" class="empty-state">{{ isLoading ? 'Loading reimbursement records…' : 'No reimbursement records to display.' }}</td></tr>
             }
           </tbody>
         </table>

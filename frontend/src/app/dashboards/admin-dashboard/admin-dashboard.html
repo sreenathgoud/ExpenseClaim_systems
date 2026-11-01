@@ -29,10 +29,8 @@
       </div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">
-        Sample data is shown for preview. Live User Service data is not connected.
-      </div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
     }
 
     <section class="summary-cards" aria-label="Employee account summary">
@@ -86,7 +84,7 @@
                 <td>{{ employee.fullName }}</td>
                 <td>{{ employee.username }}</td>
                 <td>{{ employee.email }}</td>
-                <td>{{ employee.department }}</td>
+                <td>{{ employee.departmentName }}</td>
                 <td>{{ employee.role }}</td>
                 <td>
                   <span class="status-badge" [class.inactive]="!employee.isActive">

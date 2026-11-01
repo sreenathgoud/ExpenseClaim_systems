@@ -16,7 +16,7 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <a class="menu-item">Logout</a>
+      <button type="button" class="menu-item" (click)="logout()">Logout</button>
     </div>
   </aside>
 
@@ -26,7 +26,7 @@
     <header class="topbar">
       <div>
         <h2>Employee Dashboard</h2>
-        <p>Welcome back! Manage your expense claims here.</p>
+        <p>Review and manage your expense claims.</p>
       </div>
 
       <div class="user-info">
@@ -34,31 +34,34 @@
         <span>Employee</span>
       </div>
     </header>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
 
     <!-- Summary Cards -->
     <section class="summary-cards">
 
       <div class="summary-card">
         <h5>Total Claims</h5>
-        <h2>12</h2>
+        <h2>{{ claims.length }}</h2>
         <p>All submitted claims</p>
       </div>
 
       <div class="summary-card pending">
         <h5>Pending Claims</h5>
-        <h2>4</h2>
+        <h2>{{ pendingClaims }}</h2>
         <p>Awaiting approval</p>
       </div>
 
       <div class="summary-card approved">
         <h5>Approved Claims</h5>
-        <h2>6</h2>
+        <h2>{{ approvedClaims }}</h2>
         <p>Successfully approved</p>
       </div>
 
       <div class="summary-card rejected">
         <h5>Rejected Claims</h5>
-        <h2>2</h2>
+        <h2>{{ rejectedClaims }}</h2>
         <p>Requires attention</p>
       </div>
 
@@ -85,29 +88,21 @@
           </thead>
 
           <tbody>
-          <tr>
-            <td>CLM001</td>
-            <td>Travel</td>
-            <td>₹2,500</td>
-            <td>28-10-2026</td>
-            <td><span class="status pending-status">Pending</span></td>
-          </tr>
-
-          <tr>
-            <td>CLM002</td>
-            <td>Food</td>
-            <td>₹850</td>
-            <td>25-10-2026</td>
-            <td><span class="status approved-status">Approved</span></td>
-          </tr>
-
-          <tr>
-            <td>CLM003</td>
-            <td>Accommodation</td>
-            <td>₹4,000</td>
-            <td>22-10-2026</td>
-            <td><span class="status rejected-status">Rejected</span></td>
-          </tr>
+          @for (claim of recentClaims; track claim.claimId) {
+            <tr>
+              <td>#{{ claim.claimId }}</td>
+              <td>{{ claim.items[0]?.categoryName ?? '—' }}</td>
+              <td>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</td>
+              <td>{{ claim.submittedAt ?? claim.createdAt | date:'mediumDate' }}</td>
+              <td><span class="status" [ngClass]="claim.status.toLowerCase()">{{ claim.status }}</span></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-state">
+                {{ isLoading ? 'Loading claims…' : 'No claims have been created yet.' }}
+              </td>
+            </tr>
+          }
           </tbody>
         </table>
       </div>

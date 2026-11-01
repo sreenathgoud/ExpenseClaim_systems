@@ -40,6 +40,18 @@ public class ExpenseClaimController {
                 expenseClaimService.getEmployeeClaims(employeeId));
     }
 
+    @GetMapping("/manager")
+    public ResponseEntity<List<ExpenseClaimResponse>> getClaimsForManager() {
+        return ResponseEntity.ok(expenseClaimService.getClaimsForManager());
+    }
+
+    @GetMapping("/manager/{claimId}")
+    public ResponseEntity<ExpenseClaimResponse> getClaimForManager(
+            @PathVariable Long claimId) {
+        return ResponseEntity.ok(
+                expenseClaimService.getClaimForManager(claimId));
+    }
+
     @GetMapping("/{claimId}")
     public ResponseEntity<ExpenseClaimResponse> getClaimById(
             @PathVariable Long claimId,

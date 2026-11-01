@@ -28,10 +28,11 @@
       </div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">
-        Sample claims are shown for preview. Live claim and approval data are not connected.
-      </div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading submitted claims…</div>
     }
 
     <section class="summary-cards" aria-label="Pending claims summary">
@@ -143,7 +144,9 @@
             } @empty {
               <tr>
                 <td colspan="8" class="empty-state">
-                  @if (claims.length === 0) {
+                  @if (isLoading) {
+                    Loading submitted claims…
+                  } @else if (claims.length === 0) {
                     There are no pending claims.
                   } @else {
                     No pending claims match your search or filters.

@@ -13,7 +13,7 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <a class="menu-item">Logout</a>
+      <button type="button" class="menu-item" (click)="logout()">Logout</button>
     </div>
   </aside>
 
@@ -25,26 +25,28 @@
       </div>
       <div class="user-info">
         <div class="user-avatar">{{ initials }}</div>
-        <span>{{ profile.fullName }}</span>
+        <span>{{ profile?.fullName ?? '' }}</span>
       </div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">
-        Sample profile data is shown for preview. Your account is not connected to the User Service yet.
-      </div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading your profile…</div>
     }
 
     @if (saveMessage) {
       <div class="save-message" role="status">{{ saveMessage }}</div>
     }
 
+    @if (profile; as currentProfile) {
     <form #profileForm="ngForm" (ngSubmit)="saveChanges(profileForm)" novalidate>
       <section class="profile-card profile-heading">
         <div class="profile-avatar" aria-hidden="true">{{ initials }}</div>
         <div class="profile-heading-text">
-          <h2>{{ profile.fullName }}</h2>
-          <p>{{ profile.role }} <span aria-hidden="true">·</span> {{ profile.department }}</p>
+          <h2>{{ currentProfile.fullName }}</h2>
+          <p>{{ currentProfile.role }} <span aria-hidden="true">·</span> {{ currentProfile.department }}</p>
         </div>
         @if (!isEditing) {
           <button type="button" class="btn edit-button" (click)="startEditing()">Edit Profile</button>
@@ -146,5 +148,6 @@
         </div>
       }
     </form>
+    }
   </main>
 </div>

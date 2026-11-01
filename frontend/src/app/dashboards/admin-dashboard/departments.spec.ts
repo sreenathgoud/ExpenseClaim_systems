@@ -1,13 +1,45 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { routes } from '../../app.routes';
+import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
 import { Departments } from './departments';
 
 describe('Departments', () => {
-  let component: Departments;
+  const employees: EmployeeAccount[] = [
+    { employeeId: 1001, userId: 501, username: 'aarav.sharma', fullName: 'Aarav Sharma', email: 'aarav@example.com', departmentId: 1, departmentName: 'Engineering', createdAt: '', updatedAt: '', role: 'MANAGER', isActive: true },
+    { employeeId: 1002, userId: 502, username: 'priya.patel', fullName: 'Priya Patel', email: 'priya@example.com', departmentId: 1, departmentName: 'Engineering', createdAt: '', updatedAt: '', role: 'EMPLOYEE', isActive: true },
+    { employeeId: 1003, userId: 503, username: 'noah.williams', fullName: 'Noah Williams', email: 'noah@example.com', departmentId: 1, departmentName: 'Engineering', createdAt: '', updatedAt: '', role: 'EMPLOYEE', isActive: true },
+    { employeeId: 1004, userId: 504, username: 'mei.chen', fullName: 'Mei Chen', email: 'mei@example.com', departmentId: 2, departmentName: 'Finance', createdAt: '', updatedAt: '', role: 'MANAGER', isActive: true },
+  ];
+  const departments = [
+    { departmentId: 1, departmentName: 'Engineering' },
+    { departmentId: 2, departmentName: 'Finance' },
+    { departmentId: 3, departmentName: 'Operations' },
+    { departmentId: 4, departmentName: 'Human Resources' },
+  ];
 
-  beforeEach(() => {
-    component = new Departments();
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [Departments],
+      providers: [
+        provideRouter(routes),
+        {
+          provide: EmployeeApiService,
+          useValue: {
+            getDepartments: () => of(departments),
+            refreshEmployees: () => of(employees),
+            getErrorMessage: () => 'Request failed',
+          },
+        },
+      ],
+    }).compileComponents();
   });
 
   it('searches by department ID and name', () => {
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
     component.searchText = '2';
     expect(component.filteredDepartments.map((department) => department.departmentId)).toEqual([2]);
 
@@ -16,8 +48,11 @@ describe('Departments', () => {
   });
 
   it('filters by manager assignment and clears the filters', () => {
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
     component.managerFilter = 'unassigned';
-    expect(component.filteredDepartments.map((department) => department.departmentId)).toEqual([3]);
+    expect(component.filteredDepartments.map((department) => department.departmentId)).toEqual([3, 4]);
 
     component.searchText = 'finance';
     component.clearFilters();
@@ -27,8 +62,11 @@ describe('Departments', () => {
   });
 
   it('resolves manager details and employees in a department', () => {
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
     const engineering = component.departments[0];
-    expect(component.managerFor(engineering)?.fullName).toBe('Noah Williams');
+    expect(component.managerFor(engineering)?.fullName).toBe('Aarav Sharma');
     expect(component.employeesInDepartment(engineering.departmentId)).toHaveLength(3);
 
     const operations = component.departments[2];

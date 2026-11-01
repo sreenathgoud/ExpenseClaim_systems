@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 
-export const API_GATEWAY_BASE_URL = 'http://localhost:8080';
+export const API_GATEWAY_BASE_URL = '';
 
 export type BackendRole = 'ADMIN' | 'EMPLOYEE' | 'MANAGER' | 'FINANCE_EXECUTIVE';
 
@@ -24,6 +24,7 @@ export interface LoginResponse {
 export class AuthenticationService {
   private readonly http = inject(HttpClient);
   private readonly tokenStorageKey = 'expense-claim.access-token';
+  private readonly userIdStorageKey = 'expense-claim.user-id';
 
   login(credentials: LoginRequest): Observable<LoginResponse> {
     return this.http
@@ -34,6 +35,7 @@ export class AuthenticationService {
             throw new Error('The authentication service returned an invalid token response.');
           }
           sessionStorage.setItem(this.tokenStorageKey, response.accessToken);
+          sessionStorage.setItem(this.userIdStorageKey, String(response.userId));
         }),
       );
   }
@@ -42,8 +44,14 @@ export class AuthenticationService {
     return sessionStorage.getItem(this.tokenStorageKey);
   }
 
+  getUserId(): number | null {
+    const userId = Number(sessionStorage.getItem(this.userIdStorageKey));
+    return Number.isSafeInteger(userId) && userId > 0 ? userId : null;
+  }
+
   clearSession(): void {
     sessionStorage.removeItem(this.tokenStorageKey);
+    sessionStorage.removeItem(this.userIdStorageKey);
   }
 
   getLoginErrorMessage(error: unknown): string {

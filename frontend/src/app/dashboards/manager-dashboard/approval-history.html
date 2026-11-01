@@ -21,8 +21,11 @@
       <div class="user-info"><div class="user-avatar">M</div><span>Manager</span></div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">Sample approval records are shown. Live approval data is not connected.</div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading approval history…</div>
     }
 
     <section class="summary-cards" aria-label="Approval history summary">
@@ -33,7 +36,7 @@
 
     <section class="history-card">
       <div class="section-heading">
-        <div><h2>Previous Decisions</h2><p>Search and filter sample manager decisions.</p></div>
+        <div><h2>Previous Decisions</h2><p>Search and filter recorded manager decisions.</p></div>
       </div>
       <div class="filters">
         <div>
@@ -75,7 +78,7 @@
                 <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="viewDetails(record)">View Details</button></td>
               </tr>
             } @empty {
-              <tr><td colspan="7" class="empty-state">No approval records match your search or filters.</td></tr>
+              <tr><td colspan="7" class="empty-state">{{ isLoading ? 'Loading approval records…' : 'No approval records match your search or filters.' }}</td></tr>
             }
           </tbody>
         </table>

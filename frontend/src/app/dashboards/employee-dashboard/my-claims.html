@@ -13,7 +13,7 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <a class="menu-item">Logout</a>
+      <a class="menu-item" routerLink="/">Logout</a>
     </div>
   </aside>
 
@@ -29,9 +29,12 @@
       </div>
     </header>
 
-    <div class="sample-notice" role="note">
-      Sample data is shown for page preview. Live claim and approval data is not connected.
-    </div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading your claims…</div>
+    }
 
     <section class="summary-cards" aria-label="Claim summary">
       <article class="summary-card">
@@ -78,8 +81,14 @@
           <select id="statusFilter" name="statusFilter" class="form-select" [(ngModel)]="statusFilter">
             <option value="">All statuses</option>
             <option value="PENDING">PENDING</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="SUBMITTED">SUBMITTED</option>
+            <option value="UNDER_REVIEW">UNDER_REVIEW</option>
             <option value="APPROVED">APPROVED</option>
             <option value="REJECTED">REJECTED</option>
+            <option value="FINANCE_VERIFICATION">FINANCE_VERIFICATION</option>
+            <option value="PAYMENT_PROCESSING">PAYMENT_PROCESSING</option>
+            <option value="REIMBURSED">REIMBURSED</option>
           </select>
         </div>
         <div>
@@ -180,8 +189,12 @@
         <h3>Receipts</h3>
         @if (claim.receipts.length > 0) {
           <ul class="receipt-list">
-            @for (receipt of claim.receipts; track receipt) {
-              <li>{{ receipt }}</li>
+            @for (receipt of claim.receipts; track receipt.receiptId) {
+            <li>
+              <button type="button" class="btn btn-link p-0" (click)="downloadReceipt(claim, receipt)">
+                {{ receipt.fileName }}
+              </button>
+            </li>
             }
           </ul>
         } @else {

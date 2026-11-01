@@ -8,6 +8,10 @@ export interface Department {
   departmentName: string;
 }
 
+export interface DepartmentRequest {
+  departmentName: string;
+}
+
 export interface CreateEmployeeAccountRequest {
   username: string;
   password: string;
@@ -52,8 +56,51 @@ export class EmployeeApiService {
     return this.http.get<Department[]>(`${API_GATEWAY_BASE_URL}/api/departments`);
   }
 
+  createDepartment(request: DepartmentRequest): Observable<Department> {
+    return this.http.post<Department>(`${API_GATEWAY_BASE_URL}/api/departments`, request);
+  }
+
+  updateDepartment(departmentId: number, request: DepartmentRequest): Observable<Department> {
+    return this.http.put<Department>(
+      `${API_GATEWAY_BASE_URL}/api/departments/${departmentId}`,
+      request,
+    );
+  }
+
+  deleteDepartment(departmentId: number): Observable<void> {
+    return this.http.delete<void>(`${API_GATEWAY_BASE_URL}/api/departments/${departmentId}`);
+  }
+
+  getCurrentEmployee(): Observable<EmployeeResponse> {
+    return this.http.get<EmployeeResponse>(`${API_GATEWAY_BASE_URL}/api/employees/me`);
+  }
+
+  getCurrentUser(): Observable<UserResponse> {
+    return this.http.get<UserResponse>(`${API_GATEWAY_BASE_URL}/api/users/me`);
+  }
+
   createEmployee(request: CreateEmployeeAccountRequest): Observable<EmployeeResponse> {
     return this.http.post<EmployeeResponse>(`${API_GATEWAY_BASE_URL}/api/employees`, request);
+  }
+
+  updateEmployee(
+    employeeId: number,
+    request: Pick<EmployeeResponse, 'fullName' | 'email' | 'departmentId'>,
+  ): Observable<EmployeeResponse> {
+    return this.http.put<EmployeeResponse>(
+      `${API_GATEWAY_BASE_URL}/api/employees/${employeeId}`,
+      request,
+    );
+  }
+
+  updateUserAccess(
+    userId: number,
+    request: { role: BackendRole; active: boolean },
+  ): Observable<UserResponse> {
+    return this.http.patch<UserResponse>(
+      `${API_GATEWAY_BASE_URL}/api/users/${userId}/access`,
+      request,
+    );
   }
 
   refreshEmployees(): Observable<EmployeeAccount[]> {

@@ -1,6 +1,6 @@
 services:
   discover-server:
-    image: sreenathbogari/discover-server:${DISCOVER_IMAGE_TAG:-development}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/discover-server:${DISCOVER_IMAGE_TAG:-development}
     environment:
       SERVER_PORT: "8761"
       EUREKA_CLIENT_REGISTER_WITH_EUREKA: "false"
@@ -8,14 +8,14 @@ services:
     restart: unless-stopped
 
   user-service:
-    image: sreenathbogari/user-service:${USER_IMAGE_TAG:-development}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/user-service:${USER_IMAGE_TAG:-development}
     depends_on:
       - discover-server
     environment:
       SERVER_PORT: "8081"
-      DB_URL: ${USER_DB_URL}
-      DB_USERNAME: ${RDS_DB_USERNAME}
-      DB_PASSWORD: ${RDS_DB_PASSWORD}
+      DB_URL: ${USER_DB_URL:?Set USER_DB_URL}
+      DB_USERNAME: ${RDS_DB_USERNAME:?Set RDS_DB_USERNAME}
+      DB_PASSWORD: ${RDS_DB_PASSWORD:?Set RDS_DB_PASSWORD}
       EUREKA_CLIENT_ENABLED: "true"
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discover-server:8761/eureka/
       JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt-private-key
@@ -23,46 +23,54 @@ services:
     volumes:
       - ${JWT_PRIVATE_KEY_HOST_PATH:?Set JWT_PRIVATE_KEY_HOST_PATH}:/run/secrets/jwt-private-key:ro
       - ${JWT_PUBLIC_KEY_HOST_PATH:?Set JWT_PUBLIC_KEY_HOST_PATH}:/run/secrets/jwt-public-key:ro
+    group_add:
+      - ${JWT_KEY_GROUP_ID:-10001}
     restart: unless-stopped
 
   expense-service:
-    image: sreenathbogari/expense-service:${EXPENSE_IMAGE_TAG:-development}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/expense-service:${EXPENSE_IMAGE_TAG:-development}
     depends_on:
       - discover-server
     environment:
       SERVER_PORT: "8080"
-      SPRING_DATASOURCE_URL: ${EXPENSE_DB_URL}
-      SPRING_DATASOURCE_USERNAME: ${RDS_DB_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${RDS_DB_PASSWORD}
+      SPRING_DATASOURCE_URL: ${EXPENSE_DB_URL:?Set EXPENSE_DB_URL}
+      SPRING_DATASOURCE_USERNAME: ${RDS_DB_USERNAME:?Set RDS_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${RDS_DB_PASSWORD:?Set RDS_DB_PASSWORD}
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discover-server:8761/eureka/
+      APP_RECEIPTS_STORAGE_DIR: /app/uploads/receipts
+    volumes:
+      - expense-receipts:/app/uploads/receipts
     restart: unless-stopped
 
   approval-service:
-    image: sreenathbogari/approval-service:${APPROVAL_IMAGE_TAG:-development}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/approval-service:${APPROVAL_IMAGE_TAG:-development}
     depends_on:
       - discover-server
     environment:
       SERVER_PORT: "8080"
-      SPRING_DATASOURCE_URL: ${APPROVAL_DB_URL}
-      SPRING_DATASOURCE_USERNAME: ${RDS_DB_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${RDS_DB_PASSWORD}
+      SPRING_DATASOURCE_URL: ${APPROVAL_DB_URL:?Set APPROVAL_DB_URL}
+      SPRING_DATASOURCE_USERNAME: ${RDS_DB_USERNAME:?Set RDS_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${RDS_DB_PASSWORD:?Set RDS_DB_PASSWORD}
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discover-server:8761/eureka/
+      JWT_PUBLIC_KEY_LOCATION: file:/run/secrets/jwt-public-key
+    volumes:
+      - ${JWT_PUBLIC_KEY_HOST_PATH:?Set JWT_PUBLIC_KEY_HOST_PATH}:/run/secrets/jwt-public-key:ro
     restart: unless-stopped
 
   reimbursement:
-    image: sreenathbogari/reimbursement-service:${REIMBURSEMENT_IMAGE_TAG:-development}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/reimbursement-service:${REIMBURSEMENT_IMAGE_TAG:-development}
     depends_on:
       - discover-server
     environment:
       SERVER_PORT: "8080"
-      SPRING_DATASOURCE_URL: ${REIMBURSEMENT_DB_URL}
-      SPRING_DATASOURCE_USERNAME: ${RDS_DB_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${RDS_DB_PASSWORD}
+      SPRING_DATASOURCE_URL: ${REIMBURSEMENT_DB_URL:?Set REIMBURSEMENT_DB_URL}
+      SPRING_DATASOURCE_USERNAME: ${RDS_DB_USERNAME:?Set RDS_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${RDS_DB_PASSWORD:?Set RDS_DB_PASSWORD}
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discover-server:8761/eureka/
     restart: unless-stopped
 
   apigateway-service:
-    image: sreenathbogari/apigateway-service:${APIGATEWAY_IMAGE_TAG:-development}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/apigateway-service:${APIGATEWAY_IMAGE_TAG:-development}
     depends_on:
       - discover-server
       - user-service
@@ -75,3 +83,14 @@ services:
     ports:
       - "${GATEWAY_HOST_PORT:-8080}:8080"
     restart: unless-stopped
+
+  frontend:
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/expense-claim-frontend:${FRONTEND_IMAGE_TAG:-development}
+    depends_on:
+      - apigateway-service
+    ports:
+      - "${FRONTEND_HOST_PORT:-80}:80"
+    restart: unless-stopped
+
+volumes:
+  expense-receipts:

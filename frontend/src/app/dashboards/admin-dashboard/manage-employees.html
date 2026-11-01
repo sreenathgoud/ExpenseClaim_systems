@@ -29,9 +29,6 @@
       </div>
     </header>
 
-    <div class="sample-notice" role="note">
-      Employee accounts are loaded from UserService. Edit and status actions on this page are local only.
-    </div>
     @if (loadError) {
       <div class="action-notice" role="alert">
         Could not load employee accounts: {{ loadError }}
@@ -186,7 +183,7 @@
             <label for="editEmail" class="form-label">Email</label>
             <input id="editEmail" name="editEmail" type="email" class="form-control" [(ngModel)]="editEmail" required>
           </div>
-          <p class="muted">Only Full Name and Email are editable in this preview.</p>
+          <p class="muted">Only Full Name and Email are editable here.</p>
           @if (actionMessage) {
             <div class="sample-notice" role="alert">{{ actionMessage }}</div>
           }

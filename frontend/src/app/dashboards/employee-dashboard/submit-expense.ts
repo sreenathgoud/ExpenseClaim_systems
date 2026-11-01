@@ -1,9 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { concatMap, finalize, from, map, switchMap, tap, toArray } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
+import { EmployeeApiService } from '../../services/employee-api.service';
+import {
+  ExpenseCategory,
+  ExpenseItemRequest,
+  WorkflowApiService,
+} from '../../services/workflow-api.service';
 
-interface ExpenseItem {
+interface ExpenseItemForm {
   categoryId: number | null;
   description: string;
   amount: number | null;
@@ -17,12 +25,43 @@ interface ExpenseItem {
   styleUrl: './submit-expense.css',
   templateUrl: './submit-expense.html',
 })
-export class SubmitExpense {
+export class SubmitExpense implements OnInit {
+  private readonly employeeApi = inject(EmployeeApiService);
+  private readonly workflowApi = inject(WorkflowApiService);
+  private readonly authentication = inject(AuthenticationService);
+  private readonly router = inject(Router);
+
+  employeeId: number | null = null;
+  categories: ExpenseCategory[] = [];
+  isLoading = true;
+  isSubmitting = false;
+  loadError = '';
+  readonly maxClaimDate = this.today();
+  claimDate = this.maxClaimDate;
   claimDescription = '';
-  expenseItems: ExpenseItem[] = [this.createExpenseItem()];
+  expenseItems: ExpenseItemForm[] = [this.createExpenseItem()];
   receipts: File[] = [];
   receiptError = '';
   submissionMessage = '';
+
+  ngOnInit(): void {
+    this.employeeApi.getCurrentEmployee().subscribe({
+      next: (employee) => {
+        this.employeeId = employee.employeeId;
+        this.isLoading = false;
+      },
+      error: (error: unknown) => {
+        this.loadError = this.employeeApi.getErrorMessage(error);
+        this.isLoading = false;
+      },
+    });
+    this.workflowApi.getExpenseCategories().subscribe({
+      next: (categories) => (this.categories = categories),
+      error: (error: unknown) => {
+        this.loadError = this.workflowApi.getErrorMessage(error);
+      },
+    });
+  }
 
   get totalAmount(): number {
     const totalCents = this.expenseItems.reduce(
@@ -46,19 +85,16 @@ export class SubmitExpense {
 
   addReceipts(event: Event): void {
     const input = event.target;
-    if (!(input instanceof HTMLInputElement)) {
-      return;
-    }
+    if (!(input instanceof HTMLInputElement)) return;
 
     this.receiptError = '';
     for (const file of Array.from(input.files ?? [])) {
       if (this.isAllowedReceipt(file)) {
         this.receipts.push(file);
       } else {
-        this.receiptError = 'Choose a PDF, JPG, or PNG file.';
+        this.receiptError = 'Choose a PDF, JPG, or PNG file no larger than 5 MB.';
       }
     }
-
     input.value = '';
   }
 
@@ -69,16 +105,80 @@ export class SubmitExpense {
 
   submitClaim(form: NgForm): void {
     this.submissionMessage = '';
-    if (form.invalid || this.receiptError) {
+    const employeeId = this.employeeId;
+    if (form.invalid || this.receiptError || this.receipts.length === 0 || employeeId === null) {
       form.control.markAllAsTouched();
-      this.submissionMessage = 'Please complete the required fields and correct any invalid receipts.';
+      this.submissionMessage =
+        this.receipts.length === 0
+          ? 'Upload at least one receipt before submitting the claim.'
+          : 'Please complete the required fields and correct any invalid receipts.';
       return;
     }
+    if (this.isSubmitting) return;
 
-    this.submissionMessage = 'The form is valid. Backend submission is not connected yet.';
+    const items: ExpenseItemRequest[] = [];
+    for (const item of this.expenseItems) {
+      if (item.categoryId === null || item.amount === null) {
+        this.submissionMessage = 'Select a category and enter an amount for each expense item.';
+        return;
+      }
+      items.push({
+        categoryId: item.categoryId,
+        description: item.description.trim(),
+        amount: item.amount,
+        expenseDate: item.expenseDate,
+      });
+    }
+    let createdClaimId: number | null = null;
+    this.isSubmitting = true;
+    this.workflowApi
+      .createExpenseClaim(
+        {
+          claimDescription: this.claimDescription.trim(),
+          claimDate: this.claimDate,
+          items,
+        },
+        employeeId,
+      )
+      .pipe(
+        tap((claim) => (createdClaimId = claim.claimId)),
+        switchMap((claim) =>
+          from(this.receipts).pipe(
+            concatMap((file) =>
+              this.workflowApi.uploadClaimReceipt(claim.claimId, employeeId, file),
+            ),
+            toArray(),
+            map(() => claim),
+          ),
+        ),
+        switchMap((claim) => this.workflowApi.submitExpenseClaim(claim.claimId, employeeId)),
+        finalize(() => (this.isSubmitting = false)),
+      )
+      .subscribe({
+        next: (claim) => {
+          this.submissionMessage = `Claim #${claim.claimId} was submitted for approval.`;
+          this.claimDescription = '';
+          this.claimDate = this.today();
+          this.expenseItems = [this.createExpenseItem()];
+          this.receipts = [];
+          form.resetForm();
+        },
+        error: (error: unknown) => {
+          const detail = this.workflowApi.getErrorMessage(error);
+          this.submissionMessage =
+            createdClaimId === null
+              ? detail
+              : `Claim draft #${createdClaimId} was saved, but could not be submitted. ${detail}`;
+        },
+      });
   }
 
-  private createExpenseItem(): ExpenseItem {
+  logout(): void {
+    this.authentication.clearSession();
+    void this.router.navigateByUrl('/');
+  }
+
+  private createExpenseItem(): ExpenseItemForm {
     return {
       categoryId: null,
       description: '',
@@ -88,6 +188,15 @@ export class SubmitExpense {
   }
 
   private isAllowedReceipt(file: File): boolean {
-    return /\.(pdf|jpe?g|png)$/i.test(file.name);
+    return (
+      /\.(pdf|jpe?g|png)$/i.test(file.name) &&
+      file.size <= 5 * 1024 * 1024 &&
+      ['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)
+    );
+  }
+
+  private today(): string {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 }

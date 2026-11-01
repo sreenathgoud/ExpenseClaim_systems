@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
 
 interface PendingClaim {
   claimId: number;
@@ -21,45 +24,40 @@ interface PendingClaim {
   styleUrl: './pending-claims.css',
   templateUrl: './pending-claims.html',
 })
-export class PendingClaims {
-  readonly sampleData = true;
+export class PendingClaims implements OnInit {
+  private readonly workflowApi = inject(WorkflowApiService);
+
   searchText = '';
   claimDateFilter = '';
   minimumAmount: number | null = null;
   maximumAmount: number | null = null;
+  claims: PendingClaim[] = [];
+  isLoading = true;
+  loadError = '';
 
-  readonly claims: PendingClaim[] = [
-    {
-      claimId: 2001,
-      employeeId: 1001,
-      employeeName: 'Aarav Sharma',
-      claimDescription: 'Client visit travel and meals',
-      claimDate: this.dateOffset(-3),
-      claimAmount: 3350,
-      submittedAt: this.localTimestamp(0),
-      status: 'PENDING',
-    },
-    {
-      claimId: 2002,
-      employeeId: 1004,
-      employeeName: 'Mei Chen',
-      claimDescription: 'Software conference travel',
-      claimDate: this.dateOffset(-7),
-      claimAmount: 8200,
-      submittedAt: this.localTimestamp(-1),
-      status: 'PENDING',
-    },
-    {
-      claimId: 2005,
-      employeeId: 1002,
-      employeeName: 'Priya Patel',
-      claimDescription: 'Local transport for project meeting',
-      claimDate: this.dateOffset(-1),
-      claimAmount: 1450,
-      submittedAt: this.localTimestamp(-2),
-      status: 'PENDING',
-    },
-  ];
+  ngOnInit(): void {
+    this.workflowApi
+      .getManagerClaims()
+      .pipe(
+        switchMap((claims) => {
+          const submittedClaims = claims.filter((claim) => claim.status === 'SUBMITTED');
+          return submittedClaims.length === 0
+            ? of([])
+            : forkJoin(submittedClaims.map((claim) => this.withoutDecision(claim)));
+        }),
+        map((claims) => claims.filter((claim): claim is PendingClaim => claim !== null)),
+      )
+      .subscribe({
+        next: (claims) => {
+          this.claims = claims;
+          this.isLoading = false;
+        },
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+          this.isLoading = false;
+        },
+      });
+  }
 
   get filteredClaims(): PendingClaim[] {
     const query = this.searchText.trim().toLowerCase();
@@ -67,7 +65,7 @@ export class PendingClaims {
       const matchesSearch =
         !query ||
         String(claim.claimId).includes(query) ||
-        claim.employeeName.toLowerCase().includes(query) ||
+        String(claim.employeeId).includes(query) ||
         claim.claimDescription.toLowerCase().includes(query);
       const matchesDate = !this.claimDateFilter || claim.claimDate === this.claimDateFilter;
       const matchesMinimum =
@@ -79,14 +77,16 @@ export class PendingClaims {
   }
 
   get totalAmountPending(): number {
-    return this.claims.reduce(
-      (total, claim) => total + Math.round(claim.claimAmount * 100),
-      0,
-    ) / 100;
+    return (
+      this.claims.reduce(
+        (total, claim) => total + Math.round(claim.claimAmount * 100),
+        0,
+      ) / 100
+    );
   }
 
   get claimsSubmittedToday(): number {
-    const today = this.localDate(0);
+    const today = new Date().toISOString().slice(0, 10);
     return this.claims.filter((claim) => claim.submittedAt.slice(0, 10) === today).length;
   }
 
@@ -97,20 +97,23 @@ export class PendingClaims {
     this.maximumAmount = null;
   }
 
-  private localTimestamp(dayOffset: number): string {
-    return `${this.localDate(dayOffset)}T10:00:00`;
-  }
-
-  private dateOffset(dayOffset: number): string {
-    return this.localDate(dayOffset);
-  }
-
-  private localDate(dayOffset: number): string {
-    const date = new Date();
-    date.setDate(date.getDate() + dayOffset);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  private withoutDecision(claim: ExpenseClaim) {
+    return this.workflowApi.getCurrentApproval(claim.claimId).pipe(
+      map(() => null),
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 404
+          ? of({
+              claimId: claim.claimId,
+              employeeId: claim.employeeId,
+              employeeName: `Employee #${claim.employeeId}`,
+              claimDescription: claim.claimDescription,
+              claimDate: claim.claimDate,
+              claimAmount: claim.claimAmount,
+              submittedAt: claim.submittedAt ?? claim.createdAt,
+              status: 'PENDING' as const,
+            })
+          : throwError(() => error),
+      ),
+    );
   }
 }

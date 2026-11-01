@@ -4,6 +4,22 @@
       <h3>ExpenseFlow</h3>
       <p>Employee Portal</p>
     </div>
+    <div class="mb-4">
+      <label for="claimDate" class="form-label">Claim Date <span class="required">*</span></label>
+      <input
+        id="claimDate"
+        name="claimDate"
+        type="date"
+        class="form-control"
+        [(ngModel)]="claimDate"
+        #claimDateInput="ngModel"
+        required
+        [max]="maxClaimDate"
+      >
+      @if (claimDateInput.invalid && (claimDateInput.touched || claimForm.submitted)) {
+        <div class="field-error">Select a valid claim date.</div>
+      }
+    </div>
 
     <nav class="menu" aria-label="Employee navigation">
       <a class="menu-item" routerLink="/employee-dashboard">Dashboard</a>
@@ -13,7 +29,7 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <a class="menu-item">Logout</a>
+      <button type="button" class="menu-item" (click)="logout()">Logout</button>
     </div>
   </aside>
 
@@ -53,7 +69,7 @@
         <div class="items-heading">
           <div>
             <h2>Expense items</h2>
-            <p>Enter the category ID assigned by your Expense Service.</p>
+            <p>Select the applicable expense category.</p>
           </div>
           <button type="button" class="btn btn-outline-primary" (click)="addExpenseItem()">Add Expense Item</button>
         </div>
@@ -63,19 +79,20 @@
             <legend>Expense item {{ $index + 1 }}</legend>
             <div class="item-grid">
               <div>
-                <label for="category-{{ $index }}" class="form-label">Expense Category ID <span class="required">*</span></label>
-                <input
+                <label for="category-{{ $index }}" class="form-label">Expense Category <span class="required">*</span></label>
+                <select
                   id="category-{{ $index }}"
                   name="categoryId-{{ $index }}"
-                  type="number"
-                  class="form-control"
-                  placeholder="For example, 1"
+                  class="form-select"
                   [(ngModel)]="item.categoryId"
                   #categoryInput="ngModel"
-                  min="1"
-                  step="1"
                   required
                 >
+                  <option [ngValue]="null">Select a category</option>
+                  @for (category of categories; track category.categoryId) {
+                    <option [ngValue]="category.categoryId">{{ category.categoryName }}</option>
+                  }
+                </select>
                 @if (categoryInput.invalid && (categoryInput.touched || claimForm.submitted)) {
                   <div class="field-error">Enter a valid category ID (a positive whole number).</div>
                 }
@@ -157,7 +174,7 @@
 
       <section class="form-card">
         <h2>Receipts</h2>
-        <p class="section-help">Optional. Attach PDF, JPG, or PNG receipts for this claim.</p>
+        <p class="section-help">Required before submission. Attach PDF, JPG, or PNG receipts (up to 5 MB each).</p>
         <label for="receipts" class="form-label">Receipt Upload</label>
         <input
           id="receipts"
@@ -185,10 +202,15 @@
       @if (submissionMessage) {
         <div class="form-message" role="status">{{ submissionMessage }}</div>
       }
+      @if (loadError) {
+        <div class="form-message" role="alert">{{ loadError }}</div>
+      }
 
       <div class="form-actions">
         <a class="btn btn-outline-secondary" routerLink="/employee-dashboard">Cancel</a>
-        <button type="submit" class="btn submit-btn">Submit Claim</button>
+        <button type="submit" class="btn submit-btn" [disabled]="isSubmitting || isLoading">
+          {{ isSubmitting ? 'Submitting…' : 'Submit Claim' }}
+        </button>
       </div>
     </form>
   </main>

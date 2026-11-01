@@ -1,18 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { forkJoin, map, of, switchMap } from 'rxjs';
+import { ApprovalHistoryEntry, ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
 
-type ApprovalDecision = 'APPROVED' | 'REJECTED';
-
-interface ApprovalRecord {
-  historyId: number;
-  claimId: number;
+interface ApprovalRecord extends ApprovalHistoryEntry {
   employeeName: string;
-  managerId: number;
-  decision: ApprovalDecision;
-  comments: string;
-  actionAt: string;
   claimDescription: string;
   claimAmount: number;
 }
@@ -24,48 +18,40 @@ interface ApprovalRecord {
   styleUrl: './approval-history.css',
   templateUrl: './approval-history.html',
 })
-export class ApprovalHistory {
-  readonly sampleData = true;
+export class ApprovalHistory implements OnInit {
+  private readonly workflowApi = inject(WorkflowApiService);
+
   searchText = '';
-  decisionFilter: ApprovalDecision | '' = '';
+  decisionFilter: ApprovalHistoryEntry['decision'] | '' = '';
   decisionDateFilter = '';
   selectedRecord: ApprovalRecord | null = null;
+  records: ApprovalRecord[] = [];
+  isLoading = true;
+  loadError = '';
 
-  readonly records: ApprovalRecord[] = [
-    {
-      historyId: 9001,
-      claimId: 2003,
-      employeeName: 'Priya Patel',
-      managerId: 3001,
-      decision: 'APPROVED',
-      comments: 'Business travel expenses verified.',
-      actionAt: '2026-10-22T11:15:00',
-      claimDescription: 'Project accommodation',
-      claimAmount: 6400,
-    },
-    {
-      historyId: 9002,
-      claimId: 2004,
-      employeeName: 'Aarav Sharma',
-      managerId: 3001,
-      decision: 'REJECTED',
-      comments: 'Receipt was missing for the purchase.',
-      actionAt: '2026-10-14T10:00:00',
-      claimDescription: 'Office supplies purchase',
-      claimAmount: 1250,
-    },
-    {
-      historyId: 9003,
-      claimId: 1998,
-      employeeName: 'Mei Chen',
-      managerId: 3001,
-      decision: 'APPROVED',
-      comments: 'Within the approved travel policy.',
-      actionAt: '2026-10-09T15:30:00',
-      claimDescription: 'Regional project travel',
-      claimAmount: 5200,
-    },
-  ];
+  ngOnInit(): void {
+    this.workflowApi
+      .getManagerClaims()
+      .pipe(
+        switchMap((claims) => {
+          const submittedClaims = claims.filter((claim) => claim.status !== 'DRAFT');
+          return submittedClaims.length === 0
+            ? of([])
+            : forkJoin(submittedClaims.map((claim) => this.historyForClaim(claim)));
+        }),
+        map((records) => records.flat()),
+      )
+      .subscribe({
+        next: (records) => {
+          this.records = records;
+          this.isLoading = false;
+        },
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+          this.isLoading = false;
+        },
+      });
+  }
 
   get filteredRecords(): ApprovalRecord[] {
     const query = this.searchText.trim().toLowerCase();
@@ -101,5 +87,18 @@ export class ApprovalHistory {
 
   closeDetails(): void {
     this.selectedRecord = null;
+  }
+
+  private historyForClaim(claim: ExpenseClaim) {
+    return this.workflowApi.getApprovalHistory(claim.claimId).pipe(
+      map((history) =>
+        history.map((entry) => ({
+          ...entry,
+          employeeName: `Employee #${claim.employeeId}`,
+          claimDescription: claim.claimDescription,
+          claimAmount: claim.claimAmount,
+        })),
+      ),
+    );
   }
 }

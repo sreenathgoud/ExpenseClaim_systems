@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,6 +16,7 @@ import { AuthenticationService } from '../../auth/authentication.service';
 export class ManageEmployees implements OnInit {
   private readonly employeeApi = inject(EmployeeApiService);
   private readonly authentication = inject(AuthenticationService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -44,10 +45,14 @@ export class ManageEmployees implements OnInit {
     this.isLoading = true;
     this.loadError = '';
     this.employeeApi.refreshEmployees().subscribe({
-      next: () => (this.isLoading = false),
+      next: () => {
+        this.isLoading = false;
+        this.changeDetector.markForCheck();
+      },
       error: (error: unknown) => {
         this.loadError = this.employeeApi.getErrorMessage(error);
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -108,11 +113,24 @@ export class ManageEmployees implements OnInit {
       return;
     }
 
-    employee.fullName = fullName;
-    employee.email = email;
-    this.editingEmployeeId = null;
-    this.selectedEmployee = employee;
-    this.actionMessage = 'Changes are local to this page and have not been saved to UserService.';
+    this.employeeApi
+      .updateEmployee(employee.employeeId, {
+        fullName,
+        email,
+        departmentId: employee.departmentId,
+      })
+      .subscribe({
+        next: (updatedEmployee) => {
+          Object.assign(employee, updatedEmployee);
+          this.editingEmployeeId = null;
+          this.actionMessage = 'Employee details were saved.';
+          this.changeDetector.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.actionMessage = this.employeeApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
+        },
+      });
   }
 
   cancelEditing(): void {
@@ -121,8 +139,21 @@ export class ManageEmployees implements OnInit {
   }
 
   toggleAccountStatus(employee: EmployeeAccount): void {
-    employee.isActive = !employee.isActive;
-    this.actionMessage = `Account status changed locally to ${employee.isActive ? 'Active' : 'Inactive'}; UserService was not updated.`;
+    const active = !employee.isActive;
+    this.employeeApi
+      .updateUserAccess(employee.userId, { role: employee.role, active })
+      .subscribe({
+        next: (updatedUser) => {
+          employee.role = updatedUser.role;
+          employee.isActive = updatedUser.active;
+          this.actionMessage = `Account status changed to ${active ? 'Active' : 'Inactive'}.`;
+          this.changeDetector.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.actionMessage = this.employeeApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
+        },
+      });
   }
 
   clearFilters(): void {

@@ -97,6 +97,21 @@ public class ExpenseClaimService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ExpenseClaimResponse> getClaimsForManager() {
+        return expenseClaimRepository.findAll().stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ExpenseClaimResponse getClaimForManager(Long claimId) {
+        ExpenseClaim claim = expenseClaimRepository.findById(claimId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Expense claim not found"));
+        return mapToResponse(claim);
+    }
+
     // Get a specific claim
     @Transactional(readOnly = true)
     public ExpenseClaimResponse getClaimById(

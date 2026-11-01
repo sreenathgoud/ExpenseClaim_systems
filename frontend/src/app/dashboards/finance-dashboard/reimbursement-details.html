@@ -4,7 +4,7 @@
     <nav class="menu" aria-label="Finance navigation">
       <a class="menu-item" routerLink="/finance-dashboard">Dashboard</a>
       <a class="menu-item" routerLink="/finance/verify-claims">Verify Claims</a>
-      <a class="menu-item active" routerLink="/finance/reimbursement-details/7001">Reimbursement Details</a>
+      <a class="menu-item active" routerLink="/finance/verify-claims">Reimbursement Details</a>
       <span class="menu-item unavailable" aria-disabled="true">Payment History</span>
     </nav>
     <div class="sidebar-bottom"><span class="menu-item unavailable" aria-disabled="true">Logout</span></div>
@@ -15,8 +15,11 @@
       <div><h1>Reimbursement Details</h1><p>View reimbursement information and payment transaction details.</p></div>
       <div class="user-info"><div class="user-avatar">F</div><span>Finance Executive</span></div>
     </header>
-    @if (sampleData) {
-      <div class="sample-notice" role="note">Sample reimbursement and transaction data only. No payment processing is connected.</div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading reimbursement details…</div>
     }
 
     @if (reimbursement; as record) {
@@ -41,25 +44,70 @@
       </section>
 
       <section class="finance-card">
-        <div class="section-heading"><div><h2>Payment Transaction Information</h2><p>Sample transaction record; no payment is initiated here.</p></div></div>
-        @if (record.transaction; as transaction) {
+        <div class="section-heading"><div><h2>Payment Transaction Information</h2><p>Transactions recorded by the reimbursement service.</p></div></div>
+        @if (transactions.length > 0) {
           <div class="table-responsive">
             <table class="table table-hover align-middle">
               <thead><tr><th scope="col">Transaction ID</th><th scope="col">Reimbursement ID</th>
                 <th scope="col">Payment Mode</th><th scope="col">Transaction Reference</th>
                 <th scope="col">Amount</th><th scope="col">Transaction Status</th><th scope="col">Transaction Date</th></tr></thead>
-              <tbody><tr>
-                <td>{{ transaction.transactionId }}</td><td>{{ transaction.reimbursementId }}</td>
-                <td>{{ transaction.paymentMode }}</td><td>{{ transaction.transactionRef }}</td>
-                <td>{{ transaction.amount | currency:'INR':'symbol':'1.2-2' }}</td>
-                <td>{{ transaction.status }}</td><td>{{ transaction.transactionDate | date:'medium' }}</td>
-              </tr></tbody>
+              <tbody>
+                @for (transaction of transactions; track transaction.transactionId) {
+                  <tr>
+                    <td>{{ transaction.transactionId }}</td><td>{{ transaction.reimbursementId }}</td>
+                    <td>{{ transaction.paymentMode }}</td><td>{{ transaction.transactionRef ?? '—' }}</td>
+                    <td>{{ transaction.amount | currency:'INR':'symbol':'1.2-2' }}</td>
+                    <td>{{ transaction.status }}</td><td>{{ transaction.transactionDate | date:'medium' }}</td>
+                  </tr>
+                }
+              </tbody>
             </table>
           </div>
         } @else {
-          <p class="muted">No sample payment transaction is available for this reimbursement.</p>
+          <p class="muted">No payment transactions have been recorded for this reimbursement.</p>
         }
       </section>
+
+      @if (record.financeStatus === 'VERIFIED' && record.paymentStatus !== 'COMPLETED') {
+        <section class="finance-card">
+          <div class="section-heading">
+            <div><h2>Record Payment Outcome</h2><p>This creates a payment record only; it does not transfer funds.</p></div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label for="paymentMode" class="form-label">Payment Mode</label>
+              <select id="paymentMode" name="paymentMode" class="form-select" [(ngModel)]="paymentMode">
+                <option value="BANK_TRANSFER">Bank transfer</option>
+                <option value="UPI">UPI</option>
+                <option value="CHEQUE">Cheque</option>
+                <option value="CASH">Cash</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="paymentAmount" class="form-label">Amount</label>
+              <input id="paymentAmount" name="paymentAmount" type="number" class="form-control"
+                min="0.01" [max]="record.approvedAmount" step="0.01" [(ngModel)]="amount">
+            </div>
+            <div class="col-md-3">
+              <label for="transactionRef" class="form-label">Reference</label>
+              <input id="transactionRef" name="transactionRef" type="text" class="form-control"
+                maxlength="100" [(ngModel)]="transactionRef">
+            </div>
+            <div class="col-md-3">
+              <label for="transactionStatus" class="form-label">Outcome</label>
+              <select id="transactionStatus" name="transactionStatus" class="form-select" [(ngModel)]="transactionStatus">
+                <option value="PENDING">Processing</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="FAILED">Failed</option>
+              </select>
+            </div>
+          </div>
+          @if (actionMessage) { <div class="save-message" role="status">{{ actionMessage }}</div> }
+          <button type="button" class="btn btn-primary mt-3" [disabled]="isSubmitting" (click)="recordPayment()">
+            {{ isSubmitting ? 'Saving…' : 'Save payment record' }}
+          </button>
+        </section>
+      }
 
       <section class="payment-summary">
         <h2>Payment Summary</h2>
@@ -67,7 +115,7 @@
           <div><dt>Approved Amount</dt><dd>{{ record.approvedAmount | currency:'INR':'symbol':'1.2-2' }}</dd></div>
           <div><dt>Payment Status</dt><dd>{{ record.paymentStatus }}</dd></div>
           <div><dt>Payment Date</dt><dd>{{ record.paidAt ? (record.paidAt | date:'medium') : '—' }}</dd></div>
-          <div><dt>Transaction Reference</dt><dd>{{ record.transaction?.transactionRef ?? '—' }}</dd></div>
+          <div><dt>Transaction Reference</dt><dd>{{ transactions.length ? (transactions[transactions.length - 1].transactionRef ?? '—') : '—' }}</dd></div>
         </dl>
       </section>
       <div class="page-actions">
@@ -75,8 +123,8 @@
       </div>
     } @else {
       <section class="finance-card not-found">
-        <h2>Sample Reimbursement Not Found</h2>
-        <p>No sample reimbursement matches this ID.</p>
+        <h2>Reimbursement not found</h2>
+        <p>No reimbursement matches this ID.</p>
         <a class="btn btn-outline-primary" routerLink="/finance/verify-claims">Back to Verify Claims</a>
       </section>
     }

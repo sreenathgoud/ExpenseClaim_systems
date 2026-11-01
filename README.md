@@ -2,16 +2,16 @@
 
 ## CI/CD workflow
 
-The GitHub Actions workflow at `.github/workflows/expense-claim-ci-cd.yml` verifies all six Spring Boot services, builds their Docker images, publishes images to Docker Hub, and deploys with Docker Compose over SSH.
+The GitHub Actions workflow at `.github/workflows/expense-claim-ci-cd.yml` verifies all six Spring Boot services and the Angular frontend, builds their Docker images, publishes images to Docker Hub, and deploys with Docker Compose on a self-hosted Linux x64 runner installed on EC2.
 
 | Event | Workflow |
 |---|---|
-| Push to `feature/**` | Maven verification and Docker build checks; no publish or deployment |
-| Pull request to `development` or `main` | Maven verification and Docker build checks |
+| Push to `feature/**` or `integration/**` | Maven/frontend verification and Docker build checks; no publish or deployment |
+| Pull request to `integration/**`, `development`, or `main` | Maven/frontend verification and Docker build checks |
 | Push to `development` | Verify, publish `development` and commit-SHA image tags, then deploy to the `development` GitHub Environment |
 | Push to `main` | Verify, publish `production` and commit-SHA image tags, then deploy to the `production` GitHub Environment |
 
-The workflow does not use Amazon ECR. Each service is published as `DOCKERHUB_USERNAME/expense-claim-SERVICE:TAG`. Both environments can run on the same EC2 instance: they use separate Compose projects and directories, with the DEV API gateway on port `8080` and the PROD gateway on port `8081`.
+The workflow does not use Amazon ECR. Each service is published as `DOCKERHUB_USERNAME/expense-claim-SERVICE:TAG`; the frontend image is `DOCKERHUB_USERNAME/expense-claim-frontend:TAG`. Both environments can run on the same EC2 instance: they use separate Compose projects and directories, with the DEV frontend on port `80` and API gateway on port `8080`, and the PROD frontend on port `8082` and gateway on port `8081`.
 
 ### GitHub configuration
 
@@ -20,32 +20,27 @@ Add these repository secrets:
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN` — a Docker Hub access token with permission to push the image repositories
 
-Create GitHub Environments named `development` and `production`. Add the following secrets to each environment. `EC2_HOST`, `EC2_USER`, `EC2_SSH_PRIVATE_KEY`, and `EC2_KNOWN_HOSTS` can refer to the same EC2 instance in both environments. Use separate database credentials and database URLs for DEV and PROD.
+Create GitHub Environments named `development` and `production`. Add `DEPLOY_ENV_FILE` to each environment. The workflow runs directly on a self-hosted Linux x64 runner on EC2; it does not SSH to EC2, so no EC2 host or SSH credentials are needed in GitHub. Use separate database credentials and database URLs for DEV and PROD.
 
-- `EC2_HOST` — the environment's EC2 public DNS name or IP
-- `EC2_USER` — the SSH user
-- `EC2_SSH_PRIVATE_KEY` — a dedicated, non-interactive private key for that SSH user
-- `EC2_KNOWN_HOSTS` — the verified host-key entry for the EC2 instance
 - `DEPLOY_ENV_FILE` — multiline `.env` values used by `deployment/docker-compose.yml`
 
-`DEPLOY_ENV_FILE` must define these values (use the corresponding environment's RDS endpoint and schemas):
+`DEPLOY_ENV_FILE` must define these values. The SQL script creates separate development and production schemas for the four services that persist application data; Eureka and the gateway do not need databases.
 
 ```dotenv
-DISCOVER_DB_URL=jdbc:mysql://<rds-endpoint>:3306/<environment>_discover_db
-APIGATEWAY_DB_URL=jdbc:mysql://<rds-endpoint>:3306/<environment>_apigateway_db
-USER_DB_URL=jdbc:mysql://<rds-endpoint>:3306/<environment>_user_db
-EXPENSE_DB_URL=jdbc:mysql://<rds-endpoint>:3306/<environment>_expense_db
-APPROVAL_DB_URL=jdbc:mysql://<rds-endpoint>:3306/<environment>_approval_db
-REIMBURSEMENT_DB_URL=jdbc:mysql://<rds-endpoint>:3306/<environment>_reimbursement_db
+USER_DB_URL=jdbc:mysql://<rds-endpoint>:3306/dev_user_db
+EXPENSE_DB_URL=jdbc:mysql://<rds-endpoint>:3306/dev_expense_db
+APPROVAL_DB_URL=jdbc:mysql://<rds-endpoint>:3306/dev_approval_db
+REIMBURSEMENT_DB_URL=jdbc:mysql://<rds-endpoint>:3306/dev_reimbursement_db
 RDS_DB_USERNAME=<database-user>
 RDS_DB_PASSWORD=<database-password>
 JWT_PRIVATE_KEY_HOST_PATH=/absolute/path/on/ec2/<environment>/private.pem
 JWT_PUBLIC_KEY_HOST_PATH=/absolute/path/on/ec2/<environment>/public.pem
+JWT_KEY_GROUP_ID=<numeric-ec2-group-id>
 ```
 
-For `development`, replace `<environment>` with `dev`; for `production`, use `prod`. Connect to RDS in MySQL Workbench with an administrative account, open [create-databases.sql](./deployment/create-databases.sql), and execute it to create the 12 schemas. Create a separate MySQL user for each environment and grant it access only to that environment's six schemas.
+For the `production` environment, use the four corresponding `prod_*_db` names. Connect to RDS in MySQL Workbench with an administrative account, open [create-databases.sql](./deployment/create-databases.sql), and execute it to create all eight schemas. Create a separate MySQL user for each environment and grant it access only to that environment's four schemas. Create the databases before the first deployment; Hibernate creates/updates tables inside them.
 
-Quote `.env` values containing characters interpreted by Compose, such as `$` or `#`. Provision separate DEV and PROD JWT key files on the EC2 instance before deploying. The private keys must be readable by the container's non-root user. The workflow deploys each environment into its own directory and Compose project, so deploying one does not replace the other.
+Quote `.env` values containing characters interpreted by Compose, such as `$` or `#`. Provision separate DEV and PROD JWT key files on the EC2 instance before deploying. Keep the private key restricted: create a host group for the key readers, set the private key's group to that group with mode `640`, set the public key to a readable mode such as `644`, and set `JWT_KEY_GROUP_ID` to the host group's numeric ID. Compose adds that group to the user-service container so its non-root process can read the private key. The workflow deploys each environment into its own directory and Compose project, so deploying one does not replace the other.
 
 Configure required reviewers on the `production` GitHub Environment if production deployments should require approval. Protect `development` and `main` with branch rules requiring pull requests if deployments must not be triggered by direct pushes.
 
@@ -65,14 +60,13 @@ Keep the RDS instance private and connect through the EC2 instance using Workben
    - **Username** and **Password**: a MySQL database account; store the password in Workbench's vault if desired
 5. Select **Test Connection**. After connecting, choose the service database/schema in Workbench's schema navigator.
 
-The deployment uses a separate schema per service and environment (12 total; see above). Create the schemas in RDS before deploying, and use their names in the corresponding `*_DB_URL` values. Prefer a separate database account for Workbench administration rather than sharing either application's runtime account. Protect the SSH private key and database password; never commit them to the repository.
+The deployment uses a separate schema per data-owning service and environment (eight total; see above). Create the schemas in RDS before deploying, and use their names in the corresponding `*_DB_URL` values. Prefer a separate database account for Workbench administration rather than sharing either application's runtime account. Protect the SSH private key and database password; never commit them to the repository.
 
 ### EC2 and network prerequisites
 
 - Install Docker Engine and the Docker Compose plugin on the EC2 instance.
-- Ensure `EC2_USER` can run Docker and Docker Compose without `sudo`.
-- Allow inbound SSH from the GitHub Actions runner or an approved runner network, and allow inbound TCP ports `8080` (DEV) and `8081` (PROD) only from intended API clients.
-- GitHub-hosted runner IP ranges can change. Do not open SSH to `0.0.0.0/0`; use a controlled runner network, a self-hosted runner, or replace SSH deployment with AWS Systems Manager.
+- Register the EC2-hosted runner with the labels `self-hosted`, `Linux`, and `X64`. Ensure its runner account can run Docker and Docker Compose without `sudo`.
+- Allow inbound TCP ports `80` (DEV frontend), `8082` (PROD frontend), `8080` (DEV API gateway), and `8081` (PROD API gateway) only from intended clients. The workflow itself does not require inbound SSH; restrict SSH separately for administration.
 - Configure the RDS security group to allow MySQL from the EC2 security group.
 - Ensure EC2 can reach Docker Hub and RDS. Eureka and the other service ports remain on the internal Compose network.
-- Verify the EC2 SSH host key out of band before saving its entry as `EC2_KNOWN_HOSTS`.
+- After deployment, the workflow waits for the containers and checks the frontend plus gateway routes to Expense, User, Approval, and Reimbursement. The Expense and Reimbursement checks also verify their RDS-backed APIs; a failed check causes a rollback to the previous image tags.

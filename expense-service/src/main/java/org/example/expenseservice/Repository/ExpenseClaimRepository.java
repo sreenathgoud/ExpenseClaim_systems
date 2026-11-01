@@ -12,6 +12,8 @@ public interface ExpenseClaimRepository
     List<ExpenseClaim> findByEmployeeIdOrderByCreatedAtDesc(Long employeeId);
 
     List<ExpenseClaim> findByStatus(ExpenseClaim.ClaimStatus status);
+    List<ExpenseClaim> findByStatusOrderBySubmittedAtAsc(
+            ExpenseClaim.ClaimStatus status);
     Optional<ExpenseClaim> findByClaimIdAndEmployeeId(
             Long claimId, Long employeeId);
 

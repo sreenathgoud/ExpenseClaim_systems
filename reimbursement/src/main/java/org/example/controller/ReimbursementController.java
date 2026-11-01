@@ -68,6 +68,16 @@ public class ReimbursementController {
         return convertToDTO(reimbursement);
     }
 
+    @PutMapping("/{id}/reject")
+    public ReimbursementResponseDTO rejectReimbursement(
+            @PathVariable Long id,
+            @RequestParam Long verifiedBy,
+            @RequestParam String reason) {
+        Reimbursement reimbursement =
+                reimbursementService.rejectReimbursement(id, verifiedBy, reason);
+        return convertToDTO(reimbursement);
+    }
+
     private ReimbursementResponseDTO convertToDTO(
             Reimbursement reimbursement) {
 

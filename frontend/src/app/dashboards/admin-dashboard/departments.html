@@ -29,10 +29,8 @@
       </div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">
-        Sample data is shown for preview. Live department and employee data is not connected.
-      </div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
     }
 
     <section class="summary-cards" aria-label="Department summary">

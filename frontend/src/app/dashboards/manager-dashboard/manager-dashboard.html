@@ -28,10 +28,11 @@
       </div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">
-        Sample claims are shown for preview. Live claims and approval data are not connected.
-      </div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading claims…</div>
     }
 
     <section class="summary-cards" aria-label="Claim summary">
@@ -86,9 +87,7 @@
                 <td>{{ claim.submittedAt | date:'mediumDate' }}</td>
                 <td><span class="status-badge" [ngClass]="claim.status.toLowerCase()">{{ claim.status }}</span></td>
                 <td>
-                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewClaimDetails(claim)">
-                    View Details
-                  </button>
+                  <a class="btn btn-sm btn-outline-primary" [routerLink]="['/manager/claim-details', claim.claimId]">View Details</a>
                 </td>
               </tr>
             } @empty {
@@ -128,9 +127,7 @@
                 <td>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</td>
                 <td>{{ claim.submittedAt | date:'mediumDate' }}</td>
                 <td>
-                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewClaimDetails(claim)">
-                    View Details
-                  </button>
+                  <a class="btn btn-sm btn-outline-primary" [routerLink]="['/manager/claim-details', claim.claimId]">Review Claim</a>
                 </td>
               </tr>
             } @empty {
@@ -170,7 +167,7 @@
           <div><dt>Claim Amount</dt><dd>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</dd></div>
           <div><dt>Submitted Date</dt><dd>{{ claim.submittedAt | date:'medium' }}</dd></div>
         </dl>
-        <p class="sample-detail-note">Sample claim details only. Approval actions are not connected.</p>
+        <p class="sample-detail-note">Use the claim review page to inspect receipts and record a decision.</p>
       </div>
     </section>
   </div>

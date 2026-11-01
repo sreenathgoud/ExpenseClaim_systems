@@ -1,69 +1,39 @@
-import { Component, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthenticationService } from '../../auth/authentication.service';
-
-interface EmployeeAccount {
-  employeeId: number;
-  fullName: string;
-  username: string;
-  email: string;
-  department: string;
-  role: string;
-  isActive: boolean;
-}
+import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
 
 @Component({
   standalone: true,
-  imports: [RouterLink],
+  imports: [CommonModule, RouterLink],
   selector: 'app-admin-dashboard',
   styleUrl: './admin-dashboard.css',
   templateUrl: './admin-dashboard.html',
 })
-export class AdminDashboard {
+export class AdminDashboard implements OnInit {
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
+  private readonly employeeApi = inject(EmployeeApiService);
 
-  readonly sampleData = true;
-  readonly totalDepartments = 4;
+  employees: EmployeeAccount[] = [];
+  totalDepartments = 0;
+  loadError = '';
 
-  readonly employees: EmployeeAccount[] = [
-    {
-      employeeId: 1001,
-      fullName: 'Aarav Sharma',
-      username: 'aarav.sharma',
-      email: 'aarav.sharma@example.com',
-      department: 'Engineering',
-      role: 'EMPLOYEE',
-      isActive: true,
-    },
-    {
-      employeeId: 1002,
-      fullName: 'Priya Patel',
-      username: 'priya.patel',
-      email: 'priya.patel@example.com',
-      department: 'Finance',
-      role: 'EMPLOYEE',
-      isActive: true,
-    },
-    {
-      employeeId: 1003,
-      fullName: 'Noah Williams',
-      username: 'noah.williams',
-      email: 'noah.williams@example.com',
-      department: 'Operations',
-      role: 'EMPLOYEE',
-      isActive: false,
-    },
-    {
-      employeeId: 1004,
-      fullName: 'Mei Chen',
-      username: 'mei.chen',
-      email: 'mei.chen@example.com',
-      department: 'Engineering',
-      role: 'EMPLOYEE',
-      isActive: true,
-    },
-  ];
+  ngOnInit(): void {
+    this.employeeApi.getDepartments().subscribe({
+      next: (departments) => (this.totalDepartments = departments.length),
+      error: (error: unknown) => {
+        this.loadError = this.employeeApi.getErrorMessage(error);
+      },
+    });
+    this.employeeApi.refreshEmployees().subscribe({
+      next: (employees) => (this.employees = employees),
+      error: (error: unknown) => {
+        this.loadError = this.employeeApi.getErrorMessage(error);
+      },
+    });
+  }
 
   get activeEmployees(): number {
     return this.employees.filter((employee) => employee.isActive).length;

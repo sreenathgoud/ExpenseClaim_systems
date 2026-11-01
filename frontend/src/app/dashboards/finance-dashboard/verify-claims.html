@@ -4,7 +4,7 @@
     <nav class="menu" aria-label="Finance navigation">
       <a class="menu-item" routerLink="/finance-dashboard">Dashboard</a>
       <a class="menu-item active" routerLink="/finance/verify-claims">Verify Claims</a>
-      <a class="menu-item" routerLink="/finance/reimbursement-details/7003">Reimbursement Details</a>
+      <a class="menu-item" routerLink="/finance-dashboard">Reimbursement Details</a>
       <span class="menu-item unavailable" aria-disabled="true">Payment History</span>
     </nav>
     <div class="sidebar-bottom"><span class="menu-item unavailable" aria-disabled="true">Logout</span></div>
@@ -16,8 +16,11 @@
       <div class="user-info"><div class="user-avatar">F</div><span>Finance Executive</span></div>
     </header>
 
-    @if (sampleData) {
-      <div class="sample-notice" role="note">Sample reimbursement records are shown. Verification actions update this page's preview only.</div>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading reimbursements…</div>
     }
     @if (actionMessage) {
       <div class="success-message" role="status">{{ actionMessage }}</div>
@@ -84,7 +87,7 @@
     <section class="verification-panel" role="dialog" aria-modal="true" aria-labelledby="verificationTitle"
       (click)="$event.stopPropagation()">
       <header class="dialog-header">
-        <div><h2 id="verificationTitle">Verify Reimbursement #{{ record.reimbursementId }}</h2><p>Sample claim and reimbursement information</p></div>
+        <div><h2 id="verificationTitle">Verify Reimbursement #{{ record.reimbursementId }}</h2><p>Claim and reimbursement information</p></div>
         <button type="button" class="btn-close" aria-label="Close verification" (click)="closeVerification()"></button>
       </header>
       <dl class="record-info">
@@ -108,9 +111,9 @@
       </div>
       @if (validationMessage) { <div class="field-error" role="alert">{{ validationMessage }}</div> }
       <div class="dialog-actions">
-        <button type="button" class="btn btn-success" (click)="verifyClaim()">Verify Claim</button>
-        <button type="button" class="btn btn-outline-danger" (click)="rejectClaim()">Reject Claim</button>
-        <button type="button" class="btn btn-outline-secondary" (click)="closeVerification()">Cancel</button>
+        <button type="button" class="btn btn-success" [disabled]="isSubmitting" (click)="verifyClaim()">Verify Claim</button>
+        <button type="button" class="btn btn-outline-danger" [disabled]="isSubmitting" (click)="rejectClaim()">Reject Claim</button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="isSubmitting" (click)="closeVerification()">Cancel</button>
       </div>
     </section>
   </div>

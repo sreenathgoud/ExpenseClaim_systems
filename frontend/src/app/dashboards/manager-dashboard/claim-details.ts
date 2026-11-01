@@ -1,56 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { WorkflowApiService, ClaimApproval, ClaimReceipt, ExpenseClaim, ApprovalHistoryEntry } from '../../services/workflow-api.service';
 
-type ClaimStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-type ApprovalDecision = 'APPROVED' | 'REJECTED';
-
-interface ClaimItem {
-  itemId: number;
-  claimId: number;
-  categoryId: number;
-  categoryName: string;
-  description: string;
-  amount: number;
-  expenseDate: string;
-}
-
-interface ClaimReceipt {
-  receiptId: number;
-  claimId: number;
-  fileName: string;
-  uploadedAt: string;
-}
-
-interface ClaimApproval {
-  approvalId: number;
-  claimId: number;
-  managerId: number;
-  decision: ApprovalDecision;
-  comments: string;
-  decidedAt: string;
-}
-
-interface ApprovalHistoryEntry {
-  historyId: number;
-  claimId: number;
-  managerId: number;
-  decision: ApprovalDecision;
-  comments: string;
-  actionAt: string;
-}
-
-interface ClaimRecord {
-  claimId: number;
-  employeeId: number;
+interface ClaimRecord extends ExpenseClaim {
   employeeName: string;
-  claimDescription: string;
-  claimDate: string;
-  claimAmount: number;
-  status: ClaimStatus;
-  submittedAt: string;
-  items: ClaimItem[];
   receipts: ClaimReceipt[];
   approval: ClaimApproval | null;
   history: ApprovalHistoryEntry[];
@@ -63,187 +20,168 @@ interface ClaimRecord {
   styleUrl: './claim-details.css',
   templateUrl: './claim-details.html',
 })
-export class ClaimDetails {
-  readonly sampleData = true;
-  readonly claim: ClaimRecord | null;
+export class ClaimDetails implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly workflowApi = inject(WorkflowApiService);
+
+  claim: ClaimRecord | null = null;
   rejectionReason = '';
   rejectionError = '';
   actionMessage = '';
+  loadError = '';
+  reimbursementError = '';
+  isLoading = true;
+  isSubmitting = false;
   selectedReceipt: ClaimReceipt | null = null;
 
-  constructor(route: ActivatedRoute) {
-    const claimId = Number(route.snapshot.paramMap.get('claimId'));
-    this.claim = this.sampleClaims().find((claim) => claim.claimId === claimId) ?? null;
+  ngOnInit(): void {
+    const claimId = Number(this.route.snapshot.paramMap.get('claimId'));
+    if (!Number.isSafeInteger(claimId) || claimId <= 0) {
+      this.loadError = 'A valid claim ID is required.';
+      this.isLoading = false;
+      return;
+    }
+
+    this.workflowApi
+      .getManagerClaim(claimId)
+      .pipe(
+        switchMap((claim) =>
+          forkJoin({
+            receipts: this.workflowApi.getClaimReceipts(claim.claimId, claim.employeeId),
+            history: this.workflowApi.getApprovalHistory(claim.claimId),
+            approval: this.workflowApi.getCurrentApproval(claim.claimId).pipe(
+              catchError((error: unknown) =>
+                error instanceof HttpErrorResponse && error.status === 404
+                  ? of(null)
+                  : throwError(() => error),
+              ),
+            ),
+          }).pipe(
+            map(({ receipts, history, approval }) => ({
+              ...claim,
+              employeeName: `Employee #${claim.employeeId}`,
+              status: approval?.decision ?? claim.status,
+              receipts,
+              history,
+              approval,
+            })),
+          ),
+        ),
+      )
+      .subscribe({
+        next: (claim) => {
+          this.claim = claim;
+          this.isLoading = false;
+        },
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+          this.isLoading = false;
+        },
+      });
   }
 
   approveClaim(): void {
-    if (!this.claim || this.claim.status !== 'PENDING') {
-      return;
-    }
-
-    if (!window.confirm(`Approve claim #${this.claim.claimId}?`)) {
-      return;
-    }
-
+    if (!this.claim || this.claim.status !== 'SUBMITTED') return;
+    if (!window.confirm(`Approve claim #${this.claim.claimId}?`)) return;
     this.recordDecision('APPROVED', '');
-    this.actionMessage = `Claim #${this.claim.claimId} was approved in the sample preview.`;
   }
 
   rejectClaim(): void {
     this.rejectionError = '';
     const reason = this.rejectionReason.trim();
-
-    if (!this.claim || this.claim.status !== 'PENDING') {
-      return;
-    }
+    if (!this.claim || this.claim.status !== 'SUBMITTED') return;
     if (!reason) {
       this.rejectionError = 'A rejection reason is required.';
       return;
     }
-    if (!window.confirm(`Reject claim #${this.claim.claimId} with this reason?`)) {
-      return;
-    }
-
+    if (!window.confirm(`Reject claim #${this.claim.claimId} with this reason?`)) return;
     this.recordDecision('REJECTED', reason);
-    this.actionMessage = `Claim #${this.claim.claimId} was rejected in the sample preview.`;
   }
 
   viewReceipt(receipt: ClaimReceipt): void {
     this.selectedReceipt = receipt;
   }
 
+  downloadSelectedReceipt(): void {
+    const claim = this.claim;
+    const receipt = this.selectedReceipt;
+    if (!claim || !receipt) return;
+
+    this.workflowApi
+      .downloadClaimReceipt(claim.claimId, claim.employeeId, receipt.receiptId)
+      .subscribe({
+        next: (file) => {
+          const url = URL.createObjectURL(file);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = receipt.fileName;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+        },
+      });
+  }
+
   closeReceiptPreview(): void {
     this.selectedReceipt = null;
   }
 
-  private recordDecision(decision: ApprovalDecision, comments: string): void {
-    if (!this.claim) {
-      return;
-    }
+  retryReimbursementCreation(): void {
+    if (this.claim?.approval?.decision === 'APPROVED') this.ensureReimbursement();
+  }
 
-    const decidedAt = new Date().toISOString();
-    const approvalId = this.claim.claimId * 10 + this.claim.history.length + 1;
-    const historyId = approvalId;
-    this.claim.status = decision;
-    this.claim.approval = {
-      approvalId,
-      claimId: this.claim.claimId,
-      managerId: 3001,
-      decision,
-      comments,
-      decidedAt,
-    };
-    this.claim.history.push({
-      historyId,
-      claimId: this.claim.claimId,
-      managerId: 3001,
-      decision,
-      comments,
-      actionAt: decidedAt,
+  private recordDecision(decision: ClaimApproval['decision'], comments: string): void {
+    const claim = this.claim;
+    if (!claim || this.isSubmitting) return;
+
+    this.isSubmitting = true;
+    this.workflowApi.recordClaimDecision(claim.claimId, decision, comments).subscribe({
+      next: (approval) => {
+        claim.approval = approval;
+        claim.status = approval.decision;
+        claim.history = [
+          ...claim.history,
+          {
+            historyId: approval.approvalId,
+            claimId: approval.claimId,
+            managerId: approval.managerId,
+            decision: approval.decision,
+            comments: approval.comments,
+            actionAt: approval.decidedAt,
+          },
+        ];
+        this.actionMessage = `Claim #${claim.claimId} was ${decision.toLowerCase()}.`;
+        this.isSubmitting = false;
+        if (decision === 'APPROVED') this.ensureReimbursement();
+      },
+      error: (error: unknown) => {
+        this.actionMessage = this.workflowApi.getErrorMessage(error);
+        this.isSubmitting = false;
+      },
     });
   }
 
-  private sampleClaims(): ClaimRecord[] {
-    return [
-      {
-        claimId: 2001,
-        employeeId: 1001,
-        employeeName: 'Aarav Sharma',
-        claimDescription: 'Client visit travel and meals',
-        claimDate: this.dateOffset(-3),
-        claimAmount: 3350,
-        status: 'PENDING',
-        submittedAt: this.timestampOffset(0),
-        items: [
-          {
-            itemId: 1,
-            claimId: 2001,
-            categoryId: 1,
-            categoryName: 'Travel',
-            description: 'Taxi to client office',
-            amount: 2500,
-            expenseDate: this.dateOffset(-3),
-          },
-          {
-            itemId: 2,
-            claimId: 2001,
-            categoryId: 2,
-            categoryName: 'Food',
-            description: 'Lunch during client visit',
-            amount: 850,
-            expenseDate: this.dateOffset(-3),
-          },
-        ],
-        receipts: [
-          { receiptId: 1, claimId: 2001, fileName: 'Sample taxi receipt.pdf', uploadedAt: this.timestampOffset(0) },
-          { receiptId: 2, claimId: 2001, fileName: 'Sample lunch receipt.jpg', uploadedAt: this.timestampOffset(0) },
-        ],
-        approval: null,
-        history: [],
-      },
-      {
-        claimId: 2002,
-        employeeId: 1004,
-        employeeName: 'Mei Chen',
-        claimDescription: 'Software conference travel',
-        claimDate: this.dateOffset(-7),
-        claimAmount: 8200,
-        status: 'PENDING',
-        submittedAt: this.timestampOffset(-1),
-        items: [
-          {
-            itemId: 3,
-            claimId: 2002,
-            categoryId: 1,
-            categoryName: 'Travel',
-            description: 'Conference transport',
-            amount: 8200,
-            expenseDate: this.dateOffset(-7),
-          },
-        ],
-        receipts: [
-          { receiptId: 3, claimId: 2002, fileName: 'Sample conference receipt.png', uploadedAt: this.timestampOffset(-1) },
-        ],
-        approval: null,
-        history: [],
-      },
-      {
-        claimId: 2005,
-        employeeId: 1002,
-        employeeName: 'Priya Patel',
-        claimDescription: 'Local transport for project meeting',
-        claimDate: this.dateOffset(-1),
-        claimAmount: 1450,
-        status: 'PENDING',
-        submittedAt: this.timestampOffset(-2),
-        items: [
-          {
-            itemId: 4,
-            claimId: 2005,
-            categoryId: 1,
-            categoryName: 'Travel',
-            description: 'Local transport to project meeting',
-            amount: 1450,
-            expenseDate: this.dateOffset(-1),
-          },
-        ],
-        receipts: [],
-        approval: null,
-        history: [],
-      },
-    ];
-  }
+  private ensureReimbursement(): void {
+    const claim = this.claim;
+    if (!claim) return;
 
-  private timestampOffset(dayOffset: number): string {
-    return `${this.dateOffset(dayOffset)}T10:00:00`;
-  }
-
-  private dateOffset(dayOffset: number): string {
-    const date = new Date();
-    date.setDate(date.getDate() + dayOffset);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    this.reimbursementError = '';
+    this.workflowApi
+      .getReimbursements()
+      .pipe(
+        switchMap((reimbursements) => {
+          const existing = reimbursements.find((item) => item.claimId === claim.claimId);
+          return existing
+            ? of(existing)
+            : this.workflowApi.createReimbursement(claim.claimId);
+        }),
+      )
+      .subscribe({
+        error: (error: unknown) => {
+          this.reimbursementError = this.workflowApi.getErrorMessage(error);
+        },
+      });
   }
 }

@@ -1,32 +1,20 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { EmployeeApiService } from '../../services/employee-api.service';
+import {
+  ClaimApproval,
+  ClaimReceipt,
+  ExpenseClaim,
+  ExpenseClaimStatus,
+  WorkflowApiService,
+} from '../../services/workflow-api.service';
 
-type ClaimStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-
-interface ClaimItem {
-  categoryName: string;
-  description: string;
-  amount: number;
-  expenseDate: string;
-}
-
-interface ClaimApproval {
-  decision: 'APPROVED' | 'REJECTED';
-  comments: string;
-  decidedAt: string;
-}
-
-interface EmployeeClaim {
-  claimId: number;
-  claimDescription: string;
-  claimDate: string;
-  claimAmount: number;
-  status: ClaimStatus;
-  submittedAt: string;
-  items: ClaimItem[];
-  receipts: string[];
+interface EmployeeClaim extends ExpenseClaim {
+  receipts: ClaimReceipt[];
   approval: ClaimApproval | null;
 }
 
@@ -37,82 +25,68 @@ interface EmployeeClaim {
   styleUrl: './my-claims.css',
   templateUrl: './my-claims.html',
 })
-export class MyClaims {
+export class MyClaims implements OnInit {
+  private readonly employeeApi = inject(EmployeeApiService);
+  private readonly workflowApi = inject(WorkflowApiService);
+
   searchClaimId = '';
-  statusFilter: ClaimStatus | '' = '';
+  statusFilter: ExpenseClaimStatus | '' = '';
   dateFilter = '';
   selectedClaim: EmployeeClaim | null = null;
+  claims: EmployeeClaim[] = [];
+  employeeId: number | null = null;
+  isLoading = true;
+  loadError = '';
 
-  readonly claims: EmployeeClaim[] = [
-    {
-      claimId: 1001,
-      claimDescription: 'Client visit travel and meals',
-      claimDate: '2026-10-28',
-      claimAmount: 3350,
-      status: 'PENDING',
-      submittedAt: '2026-10-29T09:30:00',
-      items: [
-        {
-          categoryName: 'Travel',
-          description: 'Taxi to client office',
-          amount: 2500,
-          expenseDate: '2026-10-28',
+  ngOnInit(): void {
+    this.employeeApi
+      .getCurrentEmployee()
+      .pipe(
+        switchMap((employee) => {
+          this.employeeId = employee.employeeId;
+          return this.workflowApi.getEmployeeClaims(employee.employeeId).pipe(
+            switchMap((claims) =>
+              claims.length === 0
+                ? of([])
+                : forkJoin(
+                    claims.map((claim) =>
+                      forkJoin({
+                        receipts: this.workflowApi.getClaimReceipts(
+                          claim.claimId,
+                          employee.employeeId,
+                        ),
+                        approval: this.workflowApi.getCurrentApproval(claim.claimId).pipe(
+                          catchError((error: unknown) =>
+                            error instanceof HttpErrorResponse && error.status === 404
+                              ? of(null)
+                              : throwError(() => error),
+                          ),
+                        ),
+                      }).pipe(
+                        map(({ receipts, approval }) => ({
+                          ...claim,
+                          status: approval?.decision ?? claim.status,
+                          receipts,
+                          approval,
+                        })),
+                      ),
+                    ),
+                  ),
+            ),
+          );
+        }),
+      )
+      .subscribe({
+        next: (claims) => {
+          this.claims = claims;
+          this.isLoading = false;
         },
-        {
-          categoryName: 'Food',
-          description: 'Lunch during client visit',
-          amount: 850,
-          expenseDate: '2026-10-28',
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+          this.isLoading = false;
         },
-      ],
-      receipts: ['taxi-receipt.pdf', 'lunch-receipt.jpg'],
-      approval: null,
-    },
-    {
-      claimId: 1002,
-      claimDescription: 'Project accommodation',
-      claimDate: '2026-10-20',
-      claimAmount: 6400,
-      status: 'APPROVED',
-      submittedAt: '2026-10-21T11:15:00',
-      items: [
-        {
-          categoryName: 'Accommodation',
-          description: 'One night near project site',
-          amount: 6400,
-          expenseDate: '2026-10-20',
-        },
-      ],
-      receipts: ['hotel-invoice.png'],
-      approval: {
-        decision: 'APPROVED',
-        comments: 'Receipt verified. Approved.',
-        decidedAt: '2026-10-23T14:10:00',
-      },
-    },
-    {
-      claimId: 1003,
-      claimDescription: 'Office supplies purchase',
-      claimDate: '2026-10-12',
-      claimAmount: 1250,
-      status: 'REJECTED',
-      submittedAt: '2026-10-13T10:00:00',
-      items: [
-        {
-          categoryName: 'Office Supplies',
-          description: 'Printer paper and notebooks',
-          amount: 1250,
-          expenseDate: '2026-10-12',
-        },
-      ],
-      receipts: [],
-      approval: {
-        decision: 'REJECTED',
-        comments: 'Please provide an itemized receipt for this purchase.',
-        decidedAt: '2026-10-15T16:45:00',
-      },
-    },
-  ];
+      });
+  }
 
   get filteredClaims(): EmployeeClaim[] {
     const query = this.searchClaimId.trim().toLowerCase();
@@ -129,7 +103,9 @@ export class MyClaims {
   }
 
   get pendingClaims(): number {
-    return this.claims.filter((claim) => claim.status === 'PENDING').length;
+    return this.claims.filter((claim) =>
+      ['SUBMITTED', 'UNDER_REVIEW'].includes(claim.status),
+    ).length;
   }
 
   get approvedClaims(): number {
@@ -146,5 +122,25 @@ export class MyClaims {
 
   closeDetails(): void {
     this.selectedClaim = null;
+  }
+
+  downloadReceipt(claim: EmployeeClaim, receipt: ClaimReceipt): void {
+    const employeeId = this.employeeId;
+    if (employeeId === null) return;
+    this.workflowApi
+      .downloadClaimReceipt(claim.claimId, employeeId, receipt.receiptId)
+      .subscribe({
+        next: (file) => {
+          const url = URL.createObjectURL(file);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = receipt.fileName;
+          link.click();
+          URL.revokeObjectURL(url);
+        },
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+        },
+      });
   }
 }

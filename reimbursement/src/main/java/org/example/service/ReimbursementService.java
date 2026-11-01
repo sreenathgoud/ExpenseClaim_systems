@@ -86,6 +86,14 @@ public class ReimbursementService {
         return reimbursementRepository.save(reimbursement);
     }
 
+    @Transactional
+    public Reimbursement rejectReimbursement(
+            Long id, Long verifiedBy, String reason) {
+        Reimbursement reimbursement = rejectReimbursement(id, reason);
+        reimbursement.setVerifiedBy(verifiedBy);
+        return reimbursementRepository.save(reimbursement);
+    }
+
     private void requirePendingDecision(Reimbursement reimbursement) {
         if (reimbursement.getFinanceStatus() != FinanceStatus.PENDING) {
             throw new FinanceDecisionConflictException(

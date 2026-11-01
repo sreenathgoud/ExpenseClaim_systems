@@ -1,17 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
 
-interface DepartmentEmployee {
-  employeeId: number;
-  fullName: string;
-  username: string;
-  email: string;
-  departmentId: number;
-  role: 'ADMIN' | 'EMPLOYEE' | 'MANAGER' | 'FINANCE_EXECUTIVE';
-  isActive: boolean;
-}
+type DepartmentEmployee = EmployeeAccount;
 
 interface Department {
   departmentId: number;
@@ -26,75 +20,38 @@ interface Department {
   styleUrl: './departments.css',
   templateUrl: './departments.html',
 })
-export class Departments {
-  readonly sampleData = true;
+export class Departments implements OnInit {
+  private readonly employeeApi = inject(EmployeeApiService);
+
   searchText = '';
   managerFilter: 'assigned' | 'unassigned' | '' = '';
   selectedDepartment: Department | null = null;
+  departments: Department[] = [];
+  employees: DepartmentEmployee[] = [];
+  loadError = '';
 
-  readonly departments: Department[] = [
-    { departmentId: 1, departmentName: 'Engineering', managerId: 1003 },
-    { departmentId: 2, departmentName: 'Finance', managerId: 1006 },
-    { departmentId: 3, departmentName: 'Operations', managerId: null },
-    { departmentId: 4, departmentName: 'Administration', managerId: 1005 },
-  ];
-
-  readonly employees: DepartmentEmployee[] = [
-    {
-      employeeId: 1001,
-      fullName: 'Aarav Sharma',
-      username: 'aarav.sharma',
-      email: 'aarav.sharma@example.com',
-      departmentId: 1,
-      role: 'EMPLOYEE',
-      isActive: true,
-    },
-    {
-      employeeId: 1002,
-      fullName: 'Priya Patel',
-      username: 'priya.patel',
-      email: 'priya.patel@example.com',
-      departmentId: 2,
-      role: 'FINANCE_EXECUTIVE',
-      isActive: true,
-    },
-    {
-      employeeId: 1003,
-      fullName: 'Noah Williams',
-      username: 'noah.williams',
-      email: 'noah.williams@example.com',
-      departmentId: 1,
-      role: 'MANAGER',
-      isActive: true,
-    },
-    {
-      employeeId: 1004,
-      fullName: 'Mei Chen',
-      username: 'mei.chen',
-      email: 'mei.chen@example.com',
-      departmentId: 1,
-      role: 'EMPLOYEE',
-      isActive: true,
-    },
-    {
-      employeeId: 1005,
-      fullName: 'Sofia Garcia',
-      username: 'sofia.garcia',
-      email: 'sofia.garcia@example.com',
-      departmentId: 4,
-      role: 'ADMIN',
-      isActive: true,
-    },
-    {
-      employeeId: 1006,
-      fullName: 'Liam Johnson',
-      username: 'liam.johnson',
-      email: 'liam.johnson@example.com',
-      departmentId: 2,
-      role: 'MANAGER',
-      isActive: true,
-    },
-  ];
+  ngOnInit(): void {
+    forkJoin({
+      departments: this.employeeApi.getDepartments(),
+      employees: this.employeeApi.refreshEmployees(),
+    }).subscribe({
+      next: ({ departments, employees }) => {
+        this.departments = departments.map((department) => ({
+          ...department,
+          managerId:
+            employees.find(
+              (employee) =>
+                employee.departmentId === department.departmentId &&
+                employee.role === 'MANAGER',
+            )?.employeeId ?? null,
+        }));
+        this.employees = employees;
+      },
+      error: (error: unknown) => {
+        this.loadError = this.employeeApi.getErrorMessage(error);
+      },
+    });
+  }
 
   get filteredDepartments(): Department[] {
     const query = this.searchText.trim().toLowerCase();

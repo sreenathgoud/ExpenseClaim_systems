@@ -1,21 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { forkJoin, map, of, switchMap } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
+import { ExpenseClaim, Reimbursement, WorkflowApiService } from '../../services/workflow-api.service';
 
-type FinanceStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
-type PaymentStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
-
-interface ReimbursementRecord {
-  reimbursementId: number;
-  claimId: number;
-  verifiedBy: number | null;
-  financeStatus: FinanceStatus;
-  rejectionReason: string;
-  approvedAmount: number;
-  paymentStatus: PaymentStatus;
-  createdAt: string;
-  paidAt: string | null;
+interface ReimbursementRecord extends Reimbursement {
   claimAmount: number;
 }
 
@@ -26,79 +17,44 @@ interface ReimbursementRecord {
   styleUrl: './verify-claims.css',
   templateUrl: './verify-claims.html',
 })
-export class VerifyClaims {
-  readonly sampleData = true;
+export class VerifyClaims implements OnInit {
+  private readonly authentication = inject(AuthenticationService);
+  private readonly workflowApi = inject(WorkflowApiService);
+
   searchText = '';
-  financeStatusFilter: FinanceStatus | '' = '';
-  paymentStatusFilter: PaymentStatus | '' = '';
+  financeStatusFilter: Reimbursement['financeStatus'] | '' = '';
+  paymentStatusFilter: Reimbursement['paymentStatus'] | '' = '';
   selectedReimbursement: ReimbursementRecord | null = null;
   approvedAmountInput: number | null = null;
   rejectionReasonInput = '';
   validationMessage = '';
   actionMessage = '';
+  loadError = '';
+  isLoading = true;
+  isSubmitting = false;
+  reimbursements: ReimbursementRecord[] = [];
 
-  readonly reimbursements: ReimbursementRecord[] = [
-    {
-      reimbursementId: 7001,
-      claimId: 2003,
-      verifiedBy: 4001,
-      financeStatus: 'VERIFIED',
-      rejectionReason: '',
-      approvedAmount: 6400,
-      paymentStatus: 'COMPLETED',
-      createdAt: '2026-10-22T11:30:00',
-      paidAt: '2026-10-25T09:00:00',
-      claimAmount: 6400,
-    },
-    {
-      reimbursementId: 7002,
-      claimId: 2004,
-      verifiedBy: 4001,
-      financeStatus: 'REJECTED',
-      rejectionReason: 'Receipt could not be verified.',
-      approvedAmount: 0,
-      paymentStatus: 'FAILED',
-      createdAt: '2026-10-18T10:00:00',
-      paidAt: null,
-      claimAmount: 1250,
-    },
-    {
-      reimbursementId: 7003,
-      claimId: 2005,
-      verifiedBy: null,
-      financeStatus: 'PENDING',
-      rejectionReason: '',
-      approvedAmount: 1450,
-      paymentStatus: 'PENDING',
-      createdAt: '2026-10-29T13:15:00',
-      paidAt: null,
-      claimAmount: 1450,
-    },
-    {
-      reimbursementId: 7004,
-      claimId: 1998,
-      verifiedBy: 4001,
-      financeStatus: 'VERIFIED',
-      rejectionReason: '',
-      approvedAmount: 5200,
-      paymentStatus: 'PROCESSING',
-      createdAt: '2026-10-10T15:45:00',
-      paidAt: null,
-      claimAmount: 5500,
-    },
-    {
-      reimbursementId: 7005,
-      claimId: 2006,
-      verifiedBy: null,
-      financeStatus: 'PENDING',
-      rejectionReason: '',
-      approvedAmount: 3100,
-      paymentStatus: 'PENDING',
-      createdAt: '2026-10-30T12:00:00',
-      paidAt: null,
-      claimAmount: 3100,
-    },
-  ];
+  ngOnInit(): void {
+    this.workflowApi
+      .getReimbursements()
+      .pipe(
+        switchMap((reimbursements) =>
+          reimbursements.length === 0
+            ? of([])
+            : forkJoin(reimbursements.map((item) => this.withClaimAmount(item))),
+        ),
+      )
+      .subscribe({
+        next: (reimbursements) => {
+          this.reimbursements = reimbursements;
+          this.isLoading = false;
+        },
+        error: (error: unknown) => {
+          this.loadError = this.workflowApi.getErrorMessage(error);
+          this.isLoading = false;
+        },
+      });
+  }
 
   get filteredReimbursements(): ReimbursementRecord[] {
     const query = this.searchText.trim().toLowerCase();
@@ -134,18 +90,16 @@ export class VerifyClaims {
   }
 
   openVerification(record: ReimbursementRecord): void {
-    if (record.financeStatus !== 'PENDING') {
-      return;
-    }
-
+    if (record.financeStatus !== 'PENDING') return;
     this.selectedReimbursement = record;
-    this.approvedAmountInput = record.approvedAmount;
+    this.approvedAmountInput = record.claimAmount;
     this.rejectionReasonInput = '';
     this.validationMessage = '';
     this.actionMessage = '';
   }
 
   closeVerification(): void {
+    if (this.isSubmitting) return;
     this.selectedReimbursement = null;
     this.validationMessage = '';
   }
@@ -153,7 +107,10 @@ export class VerifyClaims {
   verifyClaim(): void {
     const record = this.selectedReimbursement;
     const amount = this.approvedAmountInput;
-    if (!record || record.financeStatus !== 'PENDING') {
+    const verifiedBy = this.authentication.getUserId();
+    if (!record || record.financeStatus !== 'PENDING' || this.isSubmitting) return;
+    if (verifiedBy === null) {
+      this.validationMessage = 'Your session is missing a user ID. Sign in again.';
       return;
     }
     if (amount === null || !Number.isFinite(amount) || amount <= 0) {
@@ -168,32 +125,55 @@ export class VerifyClaims {
       return;
     }
 
-    record.approvedAmount = amount;
-    record.financeStatus = 'VERIFIED';
-    record.verifiedBy = 4001;
-    this.actionMessage = `Reimbursement #${record.reimbursementId} was verified in the sample preview.`;
-    this.closeVerification();
+    this.isSubmitting = true;
+    this.workflowApi.verifyReimbursement(record.reimbursementId, verifiedBy, amount).subscribe({
+      next: (updatedRecord) => {
+        Object.assign(record, updatedRecord);
+        this.actionMessage = `Reimbursement #${record.reimbursementId} was verified.`;
+        this.isSubmitting = false;
+        this.selectedReimbursement = null;
+      },
+      error: (error: unknown) => {
+        this.validationMessage = this.workflowApi.getErrorMessage(error);
+        this.isSubmitting = false;
+      },
+    });
   }
 
   rejectClaim(): void {
     const record = this.selectedReimbursement;
+    const verifiedBy = this.authentication.getUserId();
     const reason = this.rejectionReasonInput.trim();
     this.validationMessage = '';
-    if (!record || record.financeStatus !== 'PENDING') {
+    if (!record || record.financeStatus !== 'PENDING' || this.isSubmitting) return;
+    if (verifiedBy === null) {
+      this.validationMessage = 'Your session is missing a user ID. Sign in again.';
       return;
     }
     if (!reason) {
       this.validationMessage = 'A rejection reason is required.';
       return;
     }
-    if (!window.confirm(`Reject reimbursement #${record.reimbursementId}?`)) {
-      return;
-    }
+    if (!window.confirm(`Reject reimbursement #${record.reimbursementId}?`)) return;
 
-    record.financeStatus = 'REJECTED';
-    record.rejectionReason = reason;
-    record.verifiedBy = 4001;
-    this.actionMessage = `Reimbursement #${record.reimbursementId} was rejected in the sample preview.`;
-    this.closeVerification();
+    this.isSubmitting = true;
+    this.workflowApi.rejectReimbursement(record.reimbursementId, verifiedBy, reason).subscribe({
+      next: (updatedRecord) => {
+        Object.assign(record, updatedRecord);
+        this.actionMessage = `Reimbursement #${record.reimbursementId} was rejected.`;
+        this.isSubmitting = false;
+        this.selectedReimbursement = null;
+      },
+      error: (error: unknown) => {
+        this.validationMessage = this.workflowApi.getErrorMessage(error);
+        this.isSubmitting = false;
+      },
+    });
+  }
+
+  private withClaimAmount(item: Reimbursement) {
+    return this.workflowApi.getManagerClaim(item.claimId).pipe(
+      map((claim: ExpenseClaim) => ({ ...item, claimAmount: claim.claimAmount })),
+    );
   }
 }

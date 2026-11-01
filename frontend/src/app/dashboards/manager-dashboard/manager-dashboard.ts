@@ -1,18 +1,12 @@
-import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
 
-type ClaimStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-
-interface ManagerClaim {
-  claimId: number;
-  employeeId: number;
+interface ManagerClaim extends ExpenseClaim {
   employeeName: string;
-  claimDescription: string;
-  claimDate: string;
-  claimAmount: number;
-  submittedAt: string;
-  status: ClaimStatus;
 }
 
 @Component({
@@ -22,55 +16,41 @@ interface ManagerClaim {
   styleUrl: './manager-dashboard.css',
   templateUrl: './manager-dashboard.html',
 })
-export class ManagerDashboard {
-  readonly sampleData = true;
-  selectedClaim: ManagerClaim | null = null;
+export class ManagerDashboard implements OnInit {
+  private readonly workflowApi = inject(WorkflowApiService);
 
-  readonly claims: ManagerClaim[] = [
-    {
-      claimId: 2001,
-      employeeId: 1001,
-      employeeName: 'Aarav Sharma',
-      claimDescription: 'Client visit travel and meals',
-      claimDate: '2026-10-28',
-      claimAmount: 3350,
-      submittedAt: '2026-10-29T09:30:00',
-      status: 'PENDING',
-    },
-    {
-      claimId: 2002,
-      employeeId: 1004,
-      employeeName: 'Mei Chen',
-      claimDescription: 'Software conference travel',
-      claimDate: '2026-10-24',
-      claimAmount: 8200,
-      submittedAt: '2026-10-25T14:15:00',
-      status: 'PENDING',
-    },
-    {
-      claimId: 2003,
-      employeeId: 1002,
-      employeeName: 'Priya Patel',
-      claimDescription: 'Project accommodation',
-      claimDate: '2026-10-20',
-      claimAmount: 6400,
-      submittedAt: '2026-10-21T11:15:00',
-      status: 'APPROVED',
-    },
-    {
-      claimId: 2004,
-      employeeId: 1001,
-      employeeName: 'Aarav Sharma',
-      claimDescription: 'Office supplies purchase',
-      claimDate: '2026-10-12',
-      claimAmount: 1250,
-      submittedAt: '2026-10-13T10:00:00',
-      status: 'REJECTED',
-    },
-  ];
+  claims: ManagerClaim[] = [];
+  selectedClaim: ManagerClaim | null = null;
+  isLoading = true;
+  loadError = '';
+
+  ngOnInit(): void {
+    this.workflowApi
+      .getManagerClaims()
+      .pipe(
+      map((claims) =>
+        claims.filter((claim) =>
+          ['SUBMITTED', 'APPROVED', 'REJECTED'].includes(claim.status),
+        ),
+      ),
+      switchMap((claims) =>
+        claims.length === 0 ? of([]) : forkJoin(claims.map((claim) => this.withDecision(claim))),
+      ),
+      )
+      .subscribe({
+      next: (claims) => {
+        this.claims = claims;
+        this.isLoading = false;
+      },
+      error: (error: unknown) => {
+        this.loadError = this.workflowApi.getErrorMessage(error);
+        this.isLoading = false;
+      },
+      });
+  }
 
   get pendingClaims(): ManagerClaim[] {
-    return this.claims.filter((claim) => claim.status === 'PENDING');
+    return this.claims.filter((claim) => claim.status === 'SUBMITTED');
   }
 
   get approvedClaimsCount(): number {
@@ -87,5 +67,20 @@ export class ManagerDashboard {
 
   closeClaimDetails(): void {
     this.selectedClaim = null;
+  }
+
+  private withDecision(claim: ExpenseClaim) {
+    return this.workflowApi.getCurrentApproval(claim.claimId).pipe(
+      map((approval) => ({
+        ...claim,
+        employeeName: `Employee #${claim.employeeId}`,
+        status: approval.decision,
+      })),
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 404
+          ? of({ ...claim, employeeName: `Employee #${claim.employeeId}` })
+          : throwError(() => error),
+      ),
+    );
   }
 }

@@ -1,7 +1,10 @@
-import { Component } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
+import { EmployeeApiService } from '../../services/employee-api.service';
 
 interface EmployeeProfileData {
   employeeId: number;
@@ -9,6 +12,7 @@ interface EmployeeProfileData {
   fullName: string;
   email: string;
   department: string;
+  departmentId: number;
   role: string;
   isActive: boolean;
   createdAt: string;
@@ -16,30 +20,53 @@ interface EmployeeProfileData {
 
 @Component({
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [CommonModule, DatePipe, FormsModule, RouterLink],
   selector: 'app-employee-profile',
   styleUrl: './employee-profile.css',
   templateUrl: './employee-profile.html',
 })
-export class EmployeeProfile {
-  readonly sampleData = true;
-  private readonly originalProfile: EmployeeProfileData = {
-    employeeId: 2042,
-    username: 'jane.doe',
-    fullName: 'Jane Doe',
-    email: 'jane.doe@example.com',
-    department: 'Finance',
-    role: 'EMPLOYEE',
-    isActive: true,
-    createdAt: '2025-03-14T09:00:00',
-  };
+export class EmployeeProfile implements OnInit {
+  private readonly employeeApi = inject(EmployeeApiService);
+  private readonly authentication = inject(AuthenticationService);
+  private readonly router = inject(Router);
 
-  profile: EmployeeProfileData = { ...this.originalProfile };
+  private originalProfile: EmployeeProfileData | null = null;
+  profile: EmployeeProfileData | null = null;
+  isLoading = true;
+  isSaving = false;
   isEditing = false;
+  loadError = '';
   saveMessage = '';
 
+  ngOnInit(): void {
+    forkJoin({
+      employee: this.employeeApi.getCurrentEmployee(),
+      user: this.employeeApi.getCurrentUser(),
+    }).subscribe({
+      next: ({ employee, user }) => {
+        this.profile = {
+          employeeId: employee.employeeId,
+          username: user.username,
+          fullName: employee.fullName,
+          email: employee.email,
+          department: employee.departmentName,
+          departmentId: employee.departmentId,
+          role: user.role,
+          isActive: user.active,
+          createdAt: employee.createdAt,
+        };
+        this.originalProfile = { ...this.profile };
+        this.isLoading = false;
+      },
+      error: (error: unknown) => {
+        this.loadError = this.employeeApi.getErrorMessage(error);
+        this.isLoading = false;
+      },
+    });
+  }
+
   get initials(): string {
-    return this.profile.fullName
+    return (this.profile?.fullName ?? '')
       .trim()
       .split(/\s+/)
       .filter(Boolean)
@@ -55,20 +82,44 @@ export class EmployeeProfile {
   }
 
   saveChanges(form: NgForm): void {
+    const profile = this.profile;
+    if (!profile || this.isSaving) return;
     if (form.invalid) {
       form.control.markAllAsTouched();
       return;
     }
 
-    this.profile.fullName = this.profile.fullName.trim();
-    this.profile.email = this.profile.email.trim();
-    this.isEditing = false;
-    this.saveMessage = 'Profile changes saved in this preview. Backend integration is not connected.';
+    this.isSaving = true;
+    this.employeeApi
+      .updateEmployee(profile.employeeId, {
+        fullName: profile.fullName.trim(),
+        email: profile.email.trim(),
+        departmentId: profile.departmentId,
+      })
+      .subscribe({
+        next: (updatedEmployee) => {
+          profile.fullName = updatedEmployee.fullName;
+          profile.email = updatedEmployee.email;
+          this.originalProfile = { ...profile };
+          this.isEditing = false;
+          this.isSaving = false;
+          this.saveMessage = 'Profile changes were saved.';
+        },
+        error: (error: unknown) => {
+          this.isSaving = false;
+          this.saveMessage = this.employeeApi.getErrorMessage(error);
+        },
+      });
   }
 
   cancelEditing(): void {
-    this.profile = { ...this.originalProfile };
+    if (this.originalProfile) this.profile = { ...this.originalProfile };
     this.isEditing = false;
     this.saveMessage = '';
+  }
+
+  logout(): void {
+    this.authentication.clearSession();
+    void this.router.navigateByUrl('/');
   }
 }
