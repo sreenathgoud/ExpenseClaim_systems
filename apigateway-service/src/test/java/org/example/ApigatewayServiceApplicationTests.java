@@ -65,7 +65,11 @@ class ApigatewayServiceApplicationTests {
                 "expense-service",
                 "approval-service",
                 "reimbursement-service",
-                "payment-transactions"
+                "payment-transactions",
+                "user-auth",
+                "employees",
+                "departments",
+                "expense-categories"
         )));
     }
 
@@ -84,7 +88,7 @@ class ApigatewayServiceApplicationTests {
     @Test
     void returnsServiceUnavailableWhenNoInstanceIsRegistered() {
         webTestClient.get()
-                .uri("/api/expenses")
+                .uri("/api/expense-claims")
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
                 .expectBody(String.class)
