@@ -1,3 +1,4 @@
+
 package org.example.expenseservice.Service;
 
 import org.example.expenseservice.Repository.ExpenseClaimRepository;
@@ -9,6 +10,9 @@ import org.example.expenseservice.entity.ExpenseClaim;
 import org.example.expenseservice.entity.ClaimItem;
 import org.example.expenseservice.entity.ExpenseCategory;
 
+import org.example.expenseservice.Exception.ResourceNotFoundException;
+import org.example.expenseservice.Exception.BusinessConflictException;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,8 +21,11 @@ import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class ExpenseClaimService {
@@ -26,15 +33,18 @@ public class ExpenseClaimService {
     private final ExpenseClaimRepository expenseClaimRepository;
     private final ExpenseCategoryRepository expenseCategoryRepository;
     private final ClaimReceiptRepository claimReceiptRepository;
+    private final ClaimReceiptService claimReceiptService;
 
     public ExpenseClaimService(
             ExpenseClaimRepository expenseClaimRepository,
             ExpenseCategoryRepository expenseCategoryRepository,
-            ClaimReceiptRepository claimReceiptRepository) {
+            ClaimReceiptRepository claimReceiptRepository,
+            ClaimReceiptService claimReceiptService) {
 
         this.expenseClaimRepository = expenseClaimRepository;
         this.expenseCategoryRepository = expenseCategoryRepository;
         this.claimReceiptRepository = claimReceiptRepository;
+        this.claimReceiptService = claimReceiptService;
     }
 
     // Create a new expense claim
@@ -118,8 +128,8 @@ public class ExpenseClaimService {
         ExpenseClaim claim = findEmployeeClaim(claimId, employeeId);
 
         if (claim.getStatus() != ExpenseClaim.ClaimStatus.DRAFT) {
-            throw new IllegalArgumentException(
-                    "Only draft claims can be modified or deleted");
+            throw new BusinessConflictException(
+                    "Only DRAFT claims can be modified");
         }
 
         validateClaimItems(request);
@@ -170,10 +180,20 @@ public class ExpenseClaimService {
         ExpenseClaim claim = findEmployeeClaim(claimId, employeeId);
 
         if (claim.getStatus() != ExpenseClaim.ClaimStatus.DRAFT) {
-            throw new IllegalArgumentException(
-                    "Only draft claims can be modified or deleted");
+            throw new BusinessConflictException(
+                    "Only DRAFT claims can be deleted");
         }
 
+        // Collect all receipt file paths before deleting the claim
+        List<String> receiptPaths = claim.getReceipts()
+                .stream()
+                .map(receipt -> receipt.getFilePath())
+                .toList();
+
+        // Schedule physical file deletion after database commit
+        claimReceiptService.deleteFilesAfterCommit(receiptPaths);
+
+        // Cascade removes associated database records
         expenseClaimRepository.delete(claim);
     }
 
@@ -186,7 +206,7 @@ public class ExpenseClaimService {
         ExpenseClaim claim = findEmployeeClaim(claimId, employeeId);
 
         if (claim.getStatus() != ExpenseClaim.ClaimStatus.DRAFT) {
-            throw new IllegalArgumentException(
+            throw new BusinessConflictException(
                     "Only DRAFT claims can be submitted");
         }
 
@@ -225,7 +245,7 @@ public class ExpenseClaimService {
         return expenseClaimRepository
                 .findByClaimIdAndEmployeeId(claimId, employeeId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResourceNotFoundException(
                                 "Expense claim not found"));
     }
 
@@ -235,7 +255,7 @@ public class ExpenseClaimService {
         ExpenseCategory category =
                 expenseCategoryRepository.findById(categoryId)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new ResourceNotFoundException(
                                         "Expense category not found"));
 
         if (!category.isActive()) {
@@ -246,6 +266,7 @@ public class ExpenseClaimService {
         return category;
     }
 
+    // Validate claim and its expense items
     private void validateClaimItems(ExpenseClaimRequest request) {
 
         if (request.getClaimDate() == null
@@ -255,25 +276,30 @@ public class ExpenseClaimService {
         }
 
         List<ExpenseClaimItemRequest> items = request.getItems();
+
         if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException(
                     "At least one expense item is required");
         }
 
         for (ExpenseClaimItemRequest item : items) {
+
             if (item == null || item.getCategoryId() == null) {
                 throw new IllegalArgumentException(
                         "Expense category is required");
             }
+
             if (item.getAmount() == null
                     || item.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new IllegalArgumentException(
                         "Expense amount must be greater than zero");
             }
+
             if (item.getAmount().compareTo(new BigDecimal("500000.00")) > 0) {
                 throw new IllegalArgumentException(
                         "Individual expense cannot exceed 500000");
             }
+
             if (item.getExpenseDate() == null
                     || item.getExpenseDate().isAfter(LocalDate.now())) {
                 throw new IllegalArgumentException(
@@ -318,19 +344,28 @@ public class ExpenseClaimService {
 
         return response;
     }
+
+    // Validate duplicate expense items
     private void validateDuplicateItems(
             List<ExpenseClaimItemRequest> items) {
 
-        Set<String> uniqueItems = new HashSet<>();
+        Set<List<Object>> uniqueItems = new HashSet<>();
 
         for (ExpenseClaimItemRequest item : items) {
 
-            String key = item.getCategoryId() + "|"
-                    + item.getExpenseDate() + "|"
-                    + item.getAmount() + "|"
-                    + (item.getDescription() == null
-                    ? ""
-                    : item.getDescription().trim().toLowerCase());
+            String normalizedDescription =
+                    item.getDescription() == null
+                            ? ""
+                            : item.getDescription()
+                            .trim()
+                            .toLowerCase(Locale.ROOT);
+
+            List<Object> key = List.of(
+                    item.getCategoryId(),
+                    item.getExpenseDate(),
+                    item.getAmount().stripTrailingZeros(),
+                    normalizedDescription
+            );
 
             if (!uniqueItems.add(key)) {
                 throw new IllegalArgumentException(
@@ -339,4 +374,5 @@ public class ExpenseClaimService {
         }
     }
 }
+
 

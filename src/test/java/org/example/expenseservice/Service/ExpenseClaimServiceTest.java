@@ -31,7 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-
+import org.example.expenseservice.entity.ClaimReceipt;
 @ExtendWith(MockitoExtension.class)
 class ExpenseClaimServiceTest {
 
@@ -46,7 +46,8 @@ class ExpenseClaimServiceTest {
 
     @Mock
     private ClaimReceiptRepository claimReceiptRepository;
-
+    @Mock
+    private ClaimReceiptService claimReceiptService;
     @InjectMocks
     private ExpenseClaimService expenseClaimService;
 
@@ -256,7 +257,32 @@ class ExpenseClaimServiceTest {
 
         verify(expenseClaimRepository).delete(claim);
     }
+    @Test
+    void deleteClaimShouldScheduleReceiptFileCleanupAfterCommit() {
 
+        ExpenseClaim claim = claim(
+                CLAIM_ID, EMPLOYEE_ID,
+                ExpenseClaim.ClaimStatus.DRAFT, "10.00");
+
+        ClaimReceipt receipt = new ClaimReceipt();
+
+        String receiptPath = "C:\\temp\\receipts\\receipt.pdf";
+
+        receipt.setFilePath(receiptPath);
+
+        claim.addReceipt(receipt);
+
+        when(expenseClaimRepository
+                .findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID))
+                .thenReturn(Optional.of(claim));
+
+        expenseClaimService.deleteClaim(CLAIM_ID, EMPLOYEE_ID);
+
+        verify(claimReceiptService)
+                .deleteFilesAfterCommit(List.of(receiptPath));
+
+        verify(expenseClaimRepository).delete(claim);
+    }
     @Test
     void deleteClaimShouldRejectNonDraftClaimWithoutDeleting() {
         ExpenseClaim claim = claim(CLAIM_ID, EMPLOYEE_ID,
