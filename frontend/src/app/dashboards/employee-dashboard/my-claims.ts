@@ -10,12 +10,14 @@ import {
   ClaimReceipt,
   ExpenseClaim,
   ExpenseClaimStatus,
+  Reimbursement,
   WorkflowApiService,
 } from '../../services/workflow-api.service';
 
 interface EmployeeClaim extends ExpenseClaim {
   receipts: ClaimReceipt[];
   approval: ClaimApproval | null;
+  reimbursement: Reimbursement | null;
 }
 
 @Component({
@@ -62,12 +64,22 @@ export class MyClaims implements OnInit {
                               : throwError(() => error),
                           ),
                         ),
+                        reimbursement: this.workflowApi.getReimbursementByClaimId(
+                          claim.claimId,
+                        ).pipe(
+                          catchError((error: unknown) =>
+                            error instanceof HttpErrorResponse && error.status === 404
+                              ? of(null)
+                              : throwError(() => error),
+                          ),
+                        ),
                       }).pipe(
-                        map(({ receipts, approval }) => ({
+                        map(({ receipts, approval, reimbursement }) => ({
                           ...claim,
                           status: approval?.decision ?? claim.status,
                           receipts,
                           approval,
+                          reimbursement,
                         })),
                       ),
                     ),

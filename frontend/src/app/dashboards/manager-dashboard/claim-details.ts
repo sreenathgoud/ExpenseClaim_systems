@@ -169,14 +169,13 @@ export class ClaimDetails implements OnInit {
 
     this.reimbursementError = '';
     this.workflowApi
-      .getReimbursements()
+      .getReimbursementByClaimId(claim.claimId)
       .pipe(
-        switchMap((reimbursements) => {
-          const existing = reimbursements.find((item) => item.claimId === claim.claimId);
-          return existing
-            ? of(existing)
-            : this.workflowApi.createReimbursement(claim.claimId);
-        }),
+        catchError((error: unknown) =>
+          error instanceof HttpErrorResponse && error.status === 404
+            ? this.workflowApi.createReimbursement(claim.claimId, claim.employeeId)
+            : throwError(() => error),
+        ),
       )
       .subscribe({
         error: (error: unknown) => {

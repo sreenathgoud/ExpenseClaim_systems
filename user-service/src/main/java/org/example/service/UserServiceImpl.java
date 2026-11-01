@@ -7,6 +7,7 @@ import org.example.dto.UserProfileUpdateRequestDto;
 import org.example.exception.DuplicateUsernameException;
 import org.example.exception.UserNotFoundException;
 import org.example.mapper.UserMapper;
+import org.example.repository.DepartmentRepository;
 import org.example.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,11 +24,18 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final DepartmentRepository departmentRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserServiceImpl(UserRepository userRepository, UserMapper userMapper, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(
+            UserRepository userRepository,
+            UserMapper userMapper,
+            DepartmentRepository departmentRepository,
+            PasswordEncoder passwordEncoder
+    ) {
         this.userRepository = userRepository;
         this.userMapper = userMapper;
+        this.departmentRepository = departmentRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -65,6 +73,14 @@ public class UserServiceImpl implements UserService {
     @Override
     public User updateAccess(Long id, UserAccessUpdateRequestDto access) {
         User user = getUserById(id);
+        if (user.getRole() == User.Role.MANAGER
+                && user.getEmployee() != null
+                && departmentRepository.existsByManager_EmployeeId(user.getEmployee().getEmployeeId())
+                && (access.role() != User.Role.MANAGER || !access.active())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unassign this manager from the department before changing their role or deactivating the account");
+        }
         user.setRole(access.role());
         user.setActive(access.active());
         return userRepository.save(user);

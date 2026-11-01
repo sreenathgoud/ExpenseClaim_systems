@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
-import { AuthenticationService } from '../../auth/authentication.service';
+import { AuthenticationService, BackendRole } from '../../auth/authentication.service';
 
 @Component({
   standalone: true,
@@ -28,6 +28,13 @@ export class ManageEmployees implements OnInit {
   editFullName = '';
   editEmail = '';
   actionMessage = '';
+  selectedRole: Exclude<BackendRole, 'ADMIN'> = 'EMPLOYEE';
+  isSavingRole = false;
+  readonly assignableRoles: readonly Exclude<BackendRole, 'ADMIN'>[] = [
+    'EMPLOYEE',
+    'MANAGER',
+    'FINANCE_EXECUTIVE',
+  ];
   employees: EmployeeAccount[] = [];
   isLoading = true;
   loadError = '';
@@ -85,6 +92,7 @@ export class ManageEmployees implements OnInit {
   viewEmployee(employee: EmployeeAccount): void {
     this.selectedEmployee = employee;
     this.editingEmployeeId = null;
+    if (employee.role !== 'ADMIN') this.selectedRole = employee.role;
     this.actionMessage = '';
   }
 
@@ -151,6 +159,38 @@ export class ManageEmployees implements OnInit {
         },
         error: (error: unknown) => {
           this.actionMessage = this.employeeApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
+        },
+      });
+  }
+
+  updateEmployeeRole(employee: EmployeeAccount): void {
+    if (
+      employee.role === 'ADMIN' ||
+      this.isSavingRole ||
+      !this.assignableRoles.includes(this.selectedRole)
+    ) {
+      return;
+    }
+
+    this.isSavingRole = true;
+    this.actionMessage = '';
+    this.employeeApi
+      .updateUserAccess(employee.userId, {
+        role: this.selectedRole,
+        active: employee.isActive,
+      })
+      .subscribe({
+        next: (updatedUser) => {
+          employee.role = updatedUser.role;
+          if (updatedUser.role !== 'ADMIN') this.selectedRole = updatedUser.role;
+          this.actionMessage = `Account role changed to ${updatedUser.role}.`;
+          this.isSavingRole = false;
+          this.changeDetector.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.actionMessage = this.employeeApi.getErrorMessage(error);
+          this.isSavingRole = false;
           this.changeDetector.markForCheck();
         },
       });

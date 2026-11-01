@@ -1,6 +1,7 @@
 package org.example.controller;
 
 import jakarta.validation.Valid;
+import org.example.dto.DepartmentManagerRequestDto;
 import org.example.dto.DepartmentRequestDto;
 import org.example.dto.DepartmentResponseDto;
 import org.example.mapper.DepartmentMapper;
@@ -50,6 +51,14 @@ public class DepartmentController {
     public ResponseEntity<DepartmentResponseDto> updateDepartment(
             @PathVariable Long id, @Valid @RequestBody DepartmentRequestDto request) {
         return ResponseEntity.ok(departmentMapper.toResponse(departmentService.updateDepartment(id, request)));
+    }
+
+    @PutMapping("/{id}/manager")
+    public ResponseEntity<DepartmentResponseDto> assignManager(
+            @PathVariable Long id,
+            @RequestBody DepartmentManagerRequestDto request) {
+        return ResponseEntity.ok(departmentMapper.toResponse(
+                departmentService.assignManager(id, request.managerEmployeeId())));
     }
 
     @DeleteMapping("/{id}")

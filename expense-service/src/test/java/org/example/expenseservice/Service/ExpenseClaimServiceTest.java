@@ -135,6 +135,35 @@ class ExpenseClaimServiceTest {
     }
 
     @Test
+    void managerClaimsAreLimitedToTheAssignedEmployeeIds() {
+        ExpenseClaim claim = claim(
+                CLAIM_ID, EMPLOYEE_ID, ExpenseClaim.ClaimStatus.SUBMITTED, "25.50");
+        when(expenseClaimRepository.findByEmployeeIdInOrderByCreatedAtDesc(
+                List.of(EMPLOYEE_ID)))
+                .thenReturn(List.of(claim));
+
+        List<ExpenseClaimResponse> result =
+                expenseClaimService.getClaimsForManager(List.of(EMPLOYEE_ID));
+
+        assertEquals(List.of(CLAIM_ID),
+                result.stream().map(ExpenseClaimResponse::getClaimId).toList());
+        verify(expenseClaimRepository)
+                .findByEmployeeIdInOrderByCreatedAtDesc(List.of(EMPLOYEE_ID));
+    }
+
+    @Test
+    void managerCannotRetrieveAClaimOutsideTheAssignedEmployeeIds() {
+        ExpenseClaim claim = claim(
+                CLAIM_ID, 999L, ExpenseClaim.ClaimStatus.SUBMITTED, "25.50");
+        when(expenseClaimRepository.findById(CLAIM_ID))
+                .thenReturn(Optional.of(claim));
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> expenseClaimService.getClaimForManager(
+                        CLAIM_ID, List.of(EMPLOYEE_ID)));
+    }
+
+    @Test
     void getEmployeeClaimsShouldReturnEmptyListWhenEmployeeHasNoClaims() {
         when(expenseClaimRepository.findByEmployeeIdOrderByCreatedAtDesc(EMPLOYEE_ID))
                 .thenReturn(List.of());

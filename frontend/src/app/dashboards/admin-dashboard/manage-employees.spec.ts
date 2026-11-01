@@ -109,6 +109,24 @@ describe('ManageEmployees', () => {
     expect(component.actionMessage).toContain('Inactive');
   });
 
+  it('assigns a manager or finance role while preserving account status', () => {
+    const fixture = TestBed.createComponent(ManageEmployees);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const employee = component.employees[0];
+
+    component.viewEmployee(employee);
+    component.selectedRole = 'MANAGER';
+    component.updateEmployeeRole(employee);
+
+    expect(employeeApi.updateUserAccess).toHaveBeenCalledWith(501, {
+      role: 'MANAGER',
+      active: true,
+    });
+    expect(employee.role).toBe('MANAGER');
+    expect(component.actionMessage).toContain('MANAGER');
+  });
+
   it('allows valid API-backed edits and rejects invalid email addresses', () => {
     const fixture = TestBed.createComponent(ManageEmployees);
     fixture.detectChanges();

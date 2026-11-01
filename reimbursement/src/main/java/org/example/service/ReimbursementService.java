@@ -10,6 +10,8 @@ import org.example.entity.Reimbursement;
 import org.example.repository.ReimbursementRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -20,17 +22,33 @@ public class ReimbursementService {
 
     private final ReimbursementRepository reimbursementRepository;
 
+    @Transactional
     public Reimbursement createReimbursement(ReimbursementRequestDTO request) {
-        if (request == null || request.getClaimId() == null) {
-            throw new IllegalArgumentException("Claim ID is required");
+        if (request == null || request.getClaimId() == null || request.getEmployeeId() == null) {
+            throw new IllegalArgumentException("Claim ID and employee ID are required");
         }
 
-        if (request.getClaimId() <= 0) {
-            throw new IllegalArgumentException("Claim ID must be positive");
+        if (request.getClaimId() <= 0 || request.getEmployeeId() <= 0) {
+            throw new IllegalArgumentException("Claim ID and employee ID must be positive");
+        }
+        var existingReimbursement = reimbursementRepository.findByClaimId(request.getClaimId());
+        if (existingReimbursement.isPresent()) {
+            Reimbursement existing = existingReimbursement.get();
+            if (existing.getEmployeeId() == null) {
+                existing.setEmployeeId(request.getEmployeeId());
+                return reimbursementRepository.save(existing);
+            }
+            if (!existing.getEmployeeId().equals(request.getEmployeeId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "A reimbursement already exists for a different employee");
+            }
+            return existing;
         }
         Reimbursement reimbursement = new Reimbursement();
 
         reimbursement.setClaimId(request.getClaimId());
+        reimbursement.setEmployeeId(request.getEmployeeId());
 
         return reimbursementRepository.save(reimbursement);
     }
@@ -46,6 +64,30 @@ public class ReimbursementService {
                         new ResourceNotFoundException(
                                 "Reimbursement not found with ID: " + id
                         ));
+    }
+
+    public Reimbursement getReimbursementByClaimId(Long claimId) {
+        return reimbursementRepository.findByClaimId(claimId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Reimbursement not found for claim ID: " + claimId));
+    }
+
+    @Transactional
+    public Reimbursement assignEmployeeOwnerIfMissing(
+            Long reimbursementId, Long employeeId) {
+        Reimbursement reimbursement = reimbursementRepository.findById(reimbursementId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                                "Reimbursement not found with ID: " + reimbursementId));
+        if (reimbursement.getEmployeeId() == null) {
+            reimbursement.setEmployeeId(employeeId);
+            return reimbursementRepository.save(reimbursement);
+        }
+        if (!reimbursement.getEmployeeId().equals(employeeId)) {
+            throw new ResourceNotFoundException(
+                    "Reimbursement not found for employee: " + employeeId);
+        }
+        return reimbursement;
     }
 
     @Transactional

@@ -71,7 +71,10 @@
       @if (record.financeStatus === 'VERIFIED' && record.paymentStatus !== 'COMPLETED') {
         <section class="finance-card">
           <div class="section-heading">
-            <div><h2>Record Payment Outcome</h2><p>This creates a payment record only; it does not transfer funds.</p></div>
+            <div>
+              <h2>Record Manually Issued Payment</h2>
+              <p>After providing the money outside this app, record the amount and mark the outcome. Saving here does not transfer funds.</p>
+            </div>
           </div>
           <div class="row g-3">
             <div class="col-md-3">
@@ -84,7 +87,7 @@
               </select>
             </div>
             <div class="col-md-3">
-              <label for="paymentAmount" class="form-label">Amount</label>
+              <label for="paymentAmount" class="form-label">Amount provided</label>
               <input id="paymentAmount" name="paymentAmount" type="number" class="form-control"
                 min="0.01" [max]="record.approvedAmount" step="0.01" [(ngModel)]="amount">
             </div>
@@ -94,7 +97,7 @@
                 maxlength="100" [(ngModel)]="transactionRef">
             </div>
             <div class="col-md-3">
-              <label for="transactionStatus" class="form-label">Outcome</label>
+              <label for="transactionStatus" class="form-label">Manual payment status</label>
               <select id="transactionStatus" name="transactionStatus" class="form-select" [(ngModel)]="transactionStatus">
                 <option value="PENDING">Processing</option>
                 <option value="COMPLETED">Completed</option>
@@ -104,7 +107,7 @@
           </div>
           @if (actionMessage) { <div class="save-message" role="status">{{ actionMessage }}</div> }
           <button type="button" class="btn btn-primary mt-3" [disabled]="isSubmitting" (click)="recordPayment()">
-            {{ isSubmitting ? 'Saving…' : 'Save payment record' }}
+            {{ isSubmitting ? 'Saving…' : 'Save manual payment record' }}
           </button>
         </section>
       }

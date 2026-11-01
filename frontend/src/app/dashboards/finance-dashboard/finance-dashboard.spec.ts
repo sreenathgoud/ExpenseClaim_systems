@@ -23,7 +23,7 @@ describe('FinanceDashboard', () => {
           provide: WorkflowApiService,
           useValue: {
             getReimbursements: () => of(reimbursements),
-            getManagerClaim: (claimId: number) =>
+            getFinanceClaim: (claimId: number) =>
               of({ claimId, claimAmount: 1500 }),
             getErrorMessage: () => 'Request failed',
           },

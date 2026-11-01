@@ -11,6 +11,8 @@ import org.example.expenseservice.entity.ExpenseCategory;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -98,17 +100,65 @@ public class ExpenseClaimService {
     }
 
     @Transactional(readOnly = true)
-    public List<ExpenseClaimResponse> getClaimsForManager() {
+    public List<ExpenseClaimResponse> getClaimsForManager(List<Long> employeeIds) {
+        if (employeeIds == null || employeeIds.isEmpty()) {
+            return List.of();
+        }
+        return expenseClaimRepository.findByEmployeeIdInOrderByCreatedAtDesc(employeeIds).stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpenseClaimResponse> getClaimsForAdmin() {
         return expenseClaimRepository.findAll().stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public ExpenseClaimResponse getClaimForManager(Long claimId) {
+    public ExpenseClaimResponse getClaimForManager(Long claimId, List<Long> employeeIds) {
+        ExpenseClaim claim = findManagerClaim(claimId, employeeIds);
+        return mapToResponse(claim);
+    }
+
+    @Transactional(readOnly = true)
+    public Long getClaimOwnerForManager(Long claimId, List<Long> employeeIds) {
+        return findManagerClaim(claimId, employeeIds).getEmployeeId();
+    }
+
+    @Transactional(readOnly = true)
+    public Long getClaimOwnerForEmployee(Long claimId, Long employeeId) {
+        return expenseClaimRepository.findByClaimIdAndEmployeeId(claimId, employeeId)
+                .map(ExpenseClaim::getEmployeeId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Expense claim not found"));
+    }
+
+    private ExpenseClaim findManagerClaim(Long claimId, List<Long> employeeIds) {
         ExpenseClaim claim = expenseClaimRepository.findById(claimId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Expense claim not found"));
+        if (employeeIds == null || !employeeIds.contains(claim.getEmployeeId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense claim not found");
+        }
+        return claim;
+    }
+
+    @Transactional(readOnly = true)
+    public ExpenseClaimResponse getClaimForAdmin(Long claimId) {
+        ExpenseClaim claim = expenseClaimRepository.findById(claimId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
                         "Expense claim not found"));
+        return mapToResponse(claim);
+    }
+
+    @Transactional(readOnly = true)
+    public ExpenseClaimResponse getClaimForFinance(Long claimId) {
+        ExpenseClaim claim = expenseClaimRepository.findById(claimId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Expense claim not found"));
         return mapToResponse(claim);
     }
 

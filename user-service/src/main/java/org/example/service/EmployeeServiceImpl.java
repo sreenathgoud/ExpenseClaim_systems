@@ -55,6 +55,11 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password cannot exceed 72 UTF-8 bytes");
         }
+        if (request.role() == User.Role.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Employee accounts cannot be created with the ADMIN role");
+        }
         var department = departments.findById(request.departmentId())
                 .orElseThrow(() -> new DepartmentNotFoundException(
                         "Department not found: " + request.departmentId()));
@@ -62,7 +67,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         User user = new User();
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setRole(User.Role.EMPLOYEE);
+        user.setRole(request.role());
         user.setActive(true);
         users.saveAndFlush(user);
 
@@ -110,6 +115,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         var department = departments.findById(request.departmentId())
                 .orElseThrow(() -> new DepartmentNotFoundException(
                         "Department not found: " + request.departmentId()));
+        if (!employee.getDepartment().getDepartmentId().equals(department.getDepartmentId())
+                && departments.existsByManager_EmployeeId(employee.getEmployeeId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unassign this employee as the department manager before moving them");
+        }
         employee.setDepartment(department);
         employee.setFullName(request.fullName());
         employee.setEmail(request.email());
@@ -118,6 +129,12 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     public void deleteEmployee(Long id) {
-        employees.delete(getEmployeeById(id));
+        Employee employee = getEmployeeById(id);
+        if (departments.existsByManager_EmployeeId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unassign this employee as the department manager before deleting them");
+        }
+        employees.delete(employee);
     }
 }

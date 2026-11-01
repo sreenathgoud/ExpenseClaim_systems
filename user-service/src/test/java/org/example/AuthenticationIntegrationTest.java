@@ -19,9 +19,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -68,10 +71,17 @@ class AuthenticationIntegrationTest {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private JwtDecoder jwtDecoder;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void cleanUsers() {
+        departmentRepository.findAll().forEach(department -> {
+            department.setManager(null);
+            departmentRepository.save(department);
+        });
         employeeRepository.deleteAll();
         userRepository.deleteAll();
         departmentRepository.deleteAll();
@@ -101,6 +111,40 @@ class AuthenticationIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/users").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void managerTokenIncludesOnlyAssignedDepartmentEmployees() throws Exception {
+        Department department = createDepartment("Engineering");
+        User managerUser = createUser(
+                "manager", "manager-password", User.Role.MANAGER, true);
+        Employee manager = createEmployee(
+                managerUser, department, "Department Manager", "manager@example.com");
+        User employeeUser = createUser(
+                "employee", "employee-password", User.Role.EMPLOYEE, true);
+        Employee employee = createEmployee(
+                employeeUser, department, "Department Employee", "employee@example.com");
+        Department otherDepartment = createDepartment("Finance");
+        User otherUser = createUser(
+                "other", "other-password", User.Role.EMPLOYEE, true);
+        createEmployee(
+                otherUser, otherDepartment, "Other Department Employee", "other@example.com");
+        department.setManager(manager);
+        departmentRepository.saveAndFlush(department);
+
+        String accessToken = login("manager", "manager-password");
+        var claims = jwtDecoder.decode(accessToken).getClaims();
+
+        assertEquals(manager.getEmployeeId().longValue(),
+                ((Number) claims.get("employeeId")).longValue());
+        assertEquals(department.getDepartmentId().longValue(),
+                ((Number) claims.get("departmentId")).longValue());
+        assertEquals(department.getDepartmentId().longValue(),
+                ((Number) claims.get("managerDepartmentId")).longValue());
+        assertEquals(List.of(employee.getEmployeeId().longValue()),
+                ((List<?>) claims.get("managedEmployeeIds")).stream()
+                        .map(value -> ((Number) value).longValue())
+                        .toList());
     }
 
     @Test
@@ -138,7 +182,7 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
-    void adminCreatesEmployeeAccountAndProfileWithServerAssignedRole() throws Exception {
+    void adminCreatesManagerAccountAndProfileWithSelectedRole() throws Exception {
         createUser("admin", "admin-password", User.Role.ADMIN, true);
         Department department = createDepartment("Finance");
         String adminToken = login("admin", "admin-password");
@@ -153,8 +197,7 @@ class AuthenticationIntegrationTest {
                                   "fullName": "New Employee",
                                   "email": "new-employee@example.com",
                                   "departmentId": %d,
-                                  "role": "ADMIN",
-                                  "active": false
+                                  "role": "MANAGER"
                                 }
                                 """.formatted(department.getDepartmentId())))
                 .andExpect(status().isCreated())
@@ -165,7 +208,7 @@ class AuthenticationIntegrationTest {
         long createdUserId = objectMapper.readTree(result.getResponse().getContentAsString())
                 .get("userId").asLong();
         User createdUser = userRepository.findById(createdUserId).orElseThrow();
-        assertEquals(User.Role.EMPLOYEE, createdUser.getRole());
+        assertEquals(User.Role.MANAGER, createdUser.getRole());
         assertTrue(createdUser.isActive());
         assertNotEquals("employee-password", createdUser.getPasswordHash());
         assertEquals(1, employeeRepository.count());
@@ -264,7 +307,8 @@ class AuthenticationIntegrationTest {
                                   "password": "employee-password",
                                   "fullName": "Rollback User",
                                   "email": "rollback@example.com",
-                                  "departmentId": 99999
+                                  "departmentId": 99999,
+                                  "role": "EMPLOYEE"
                                 }
                                 """))
                 .andExpect(status().isNotFound());
@@ -283,7 +327,8 @@ class AuthenticationIntegrationTest {
                         "employee-password",
                         null,
                         "rollback-profile@example.com",
-                        department.getDepartmentId())));
+                        department.getDepartmentId(),
+                        User.Role.EMPLOYEE)));
 
         assertFalse(userRepository.existsByUsername("rollback-profile"));
         assertEquals(0, employeeRepository.count());

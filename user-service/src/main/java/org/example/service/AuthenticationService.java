@@ -9,6 +9,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -28,6 +29,7 @@ public class AuthenticationService {
         this.jwtTokenService = jwtTokenService;
     }
 
+    @Transactional(readOnly = true)
     public LoginResponseDto login(LoginRequestDto request) {
         try {
             authenticationManager.authenticate(

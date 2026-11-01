@@ -21,6 +21,9 @@ public class Reimbursement {
     @Column(name = "claim_id", nullable = false, unique = true)
     private Long claimId;
 
+    @Column(name = "employee_id")
+    private Long employeeId;
+
     @Column(name = "verified_by")
     private Long verifiedBy;
 

@@ -13,13 +13,22 @@ describe('Departments', () => {
     { employeeId: 1004, userId: 504, username: 'mei.chen', fullName: 'Mei Chen', email: 'mei@example.com', departmentId: 2, departmentName: 'Finance', createdAt: '', updatedAt: '', role: 'MANAGER', isActive: true },
   ];
   const departments = [
-    { departmentId: 1, departmentName: 'Engineering' },
-    { departmentId: 2, departmentName: 'Finance' },
-    { departmentId: 3, departmentName: 'Operations' },
-    { departmentId: 4, departmentName: 'Human Resources' },
+    { departmentId: 1, departmentName: 'Engineering', managerEmployeeId: 1001 },
+    { departmentId: 2, departmentName: 'Finance', managerEmployeeId: 1004 },
+    { departmentId: 3, departmentName: 'Operations', managerEmployeeId: null },
+    { departmentId: 4, departmentName: 'Human Resources', managerEmployeeId: null },
   ];
 
+  const assignDepartmentManager = vi.fn(
+    (departmentId: number, managerEmployeeId: number | null) =>
+      of({
+        ...departments.find((department) => department.departmentId === departmentId)!,
+        managerEmployeeId,
+      }),
+  );
+
   beforeEach(async () => {
+    assignDepartmentManager.mockClear();
     await TestBed.configureTestingModule({
       imports: [Departments],
       providers: [
@@ -29,6 +38,7 @@ describe('Departments', () => {
           useValue: {
             getDepartments: () => of(departments),
             refreshEmployees: () => of(employees),
+            assignDepartmentManager,
             getErrorMessage: () => 'Request failed',
           },
         },
@@ -72,5 +82,21 @@ describe('Departments', () => {
     const operations = component.departments[2];
     expect(component.managerFor(operations)).toBeNull();
     expect(component.employeesInDepartment(operations.departmentId)).toHaveLength(0);
+  });
+
+  it('saves a manager assignment and updates the department directory', () => {
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const engineering = component.departments[0];
+
+    component.viewDepartment(engineering);
+    component.selectedManagerEmployeeId = null;
+    component.assignManager(engineering);
+
+    expect(assignDepartmentManager).toHaveBeenCalledWith(1, null);
+    expect(engineering.managerEmployeeId).toBeNull();
+    expect(component.managerFor(engineering)).toBeNull();
+    expect(component.managerAssignmentMessage).toContain('saved');
   });
 });

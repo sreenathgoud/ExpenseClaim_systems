@@ -2,12 +2,18 @@ package org.example.service;
 
 import org.example.dto.DepartmentRequestDto;
 import org.example.entity.Department;
+import org.example.entity.Employee;
+import org.example.entity.User;
 import org.example.exception.DepartmentNotFoundException;
 import org.example.exception.DuplicateDepartmentNameException;
+import org.example.exception.EmployeeNotFoundException;
 import org.example.mapper.DepartmentMapper;
 import org.example.repository.DepartmentRepository;
+import org.example.repository.EmployeeRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -16,13 +22,16 @@ import java.util.List;
 public class DepartmentServiceImpl implements DepartmentService {
 
     private final DepartmentRepository departmentRepository;
+    private final EmployeeRepository employeeRepository;
     private final DepartmentMapper departmentMapper;
 
     public DepartmentServiceImpl(
             DepartmentRepository departmentRepository,
+            EmployeeRepository employeeRepository,
             DepartmentMapper departmentMapper
     ) {
         this.departmentRepository = departmentRepository;
+        this.employeeRepository = employeeRepository;
         this.departmentMapper = departmentMapper;
     }
 
@@ -65,6 +74,32 @@ public class DepartmentServiceImpl implements DepartmentService {
         }
         departmentMapper.updateEntity(request, existingDepartment);
         return departmentRepository.save(existingDepartment);
+    }
+
+    @Override
+    public Department assignManager(Long departmentId, Long managerEmployeeId) {
+        Department department = getDepartmentById(departmentId);
+        if (managerEmployeeId == null) {
+            department.setManager(null);
+            return departmentRepository.save(department);
+        }
+
+        Employee manager = employeeRepository.findById(managerEmployeeId)
+                .orElseThrow(() -> new EmployeeNotFoundException(
+                        "Employee not found: " + managerEmployeeId));
+        if (manager.getUser().getRole() != User.Role.MANAGER || !manager.getUser().isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "The department manager must be an active account with the MANAGER role");
+        }
+        if (!departmentId.equals(manager.getDepartment().getDepartmentId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "The department manager must belong to this department");
+        }
+
+        department.setManager(manager);
+        return departmentRepository.save(department);
     }
 
     @Override

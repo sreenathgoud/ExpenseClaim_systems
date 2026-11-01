@@ -21,7 +21,8 @@ public class DepartmentMapper {
     public DepartmentResponseDto toResponse(Department department) {
         return new DepartmentResponseDto(
                 department.getDepartmentId(),
-                department.getDepartmentName()
+                department.getDepartmentName(),
+                department.getManager() == null ? null : department.getManager().getEmployeeId()
         );
     }
 }

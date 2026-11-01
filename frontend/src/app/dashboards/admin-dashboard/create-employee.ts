@@ -19,7 +19,7 @@ export class CreateEmployee implements OnInit {
   username = '';
   password = '';
   confirmPassword = '';
-  readonly role = 'EMPLOYEE';
+  role: 'EMPLOYEE' | 'MANAGER' | 'FINANCE_EXECUTIVE' = 'EMPLOYEE';
   readonly accountStatus = 'Active';
   fullName = '';
   email = '';
@@ -69,6 +69,7 @@ export class CreateEmployee implements OnInit {
         fullName: this.fullName.trim(),
         email: this.email.trim(),
         departmentId,
+        role: this.role,
       })
       .subscribe({
         next: (employee) => {
@@ -120,6 +121,7 @@ export class CreateEmployee implements OnInit {
     this.fullName = '';
     this.email = '';
     this.departmentId = null;
+    this.role = 'EMPLOYEE';
   }
 
   logout(): void {

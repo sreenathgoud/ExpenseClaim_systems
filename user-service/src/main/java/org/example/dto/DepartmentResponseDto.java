@@ -2,6 +2,7 @@ package org.example.dto;
 
 public record DepartmentResponseDto(
         Long departmentId,
-        String departmentName
+        String departmentName,
+        Long managerEmployeeId
 ) {
 }

@@ -7,6 +7,7 @@ import org.example.entity.User;
 import org.example.exception.DuplicateUsernameException;
 import org.example.exception.UserNotFoundException;
 import org.example.mapper.UserMapper;
+import org.example.repository.DepartmentRepository;
 import org.example.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +31,9 @@ class UserServiceImplTest {
 
     @Mock
     private UserMapper userMapper;
+
+    @Mock
+    private DepartmentRepository departmentRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -122,6 +126,22 @@ class UserServiceImplTest {
         assertSame(user, result);
         assertEquals(User.Role.MANAGER, user.getRole());
         assertFalse(user.isActive());
+    }
+
+    @Test
+    void updateAccessRejectsDeactivatingAnAssignedManager() {
+        User user = new User();
+        user.setRole(User.Role.MANAGER);
+        user.setEmployee(new org.example.entity.Employee());
+        user.getEmployee().setEmployeeId(12L);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(departmentRepository.existsByManager_EmployeeId(12L)).thenReturn(true);
+
+        assertThrows(ResponseStatusException.class, () -> userService.updateAccess(
+                7L,
+                new UserAccessUpdateRequestDto(User.Role.MANAGER, false)));
+
+        verify(userRepository, never()).save(any());
     }
 
     @Test

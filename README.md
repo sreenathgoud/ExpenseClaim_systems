@@ -1,5 +1,17 @@
 # Expense Claim System
 
+## Expense approval and reimbursement workflow
+
+1. An administrator creates an account from **Create Employee**, selects a department, and chooses `EMPLOYEE`, `MANAGER`, or `FINANCE_EXECUTIVE`. `ADMIN` cannot be assigned from this form.
+2. In **Departments**, the administrator assigns an active manager in that same department.
+3. An employee submits a claim with expense items and at least one receipt. A manager reviews it and approves or rejects it.
+4. An approved claim creates a pending reimbursement for Finance. A Finance Executive verifies or rejects the reimbursement and can record the payment outcome.
+5. Employees can see the manager decision, finance status, approved amount, and payment status in **My Claims**.
+
+Manager claim lists and individual claim access are limited to employees in the manager's assigned department. Reimbursement endpoints require a signed JWT and enforce role access; employee reimbursement lookup is checked against the employee ID stored on the reimbursement. Older reimbursement rows without an owner are checked against the employee's claim and assigned to that employee on the first authorized lookup. Sign in again after deployment so the token includes the current employee and manager-department claims.
+
+Payment transactions are records entered by Finance; the application does not connect to a bank or transfer money. A real payout integration requires a separately selected payment provider and its secure configuration.
+
 ## CI/CD workflow
 
 The GitHub Actions workflow at `.github/workflows/expense-claim-ci-cd.yml` verifies all six Spring Boot services and the Angular frontend, builds their Docker images, publishes images to Docker Hub, and deploys with Docker Compose on a self-hosted Linux x64 runner installed on EC2.
