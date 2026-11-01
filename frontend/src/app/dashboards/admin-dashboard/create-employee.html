@@ -1,0 +1,199 @@
+<div class="create-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Administrator Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Administrator navigation">
+      <a class="menu-item" routerLink="/admin-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/admin/manage-employees">Manage Employees</a>
+      <a class="menu-item active" routerLink="/admin/create-employee">Create Employee</a>
+      <a class="menu-item" routerLink="/admin/departments">Departments</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button type="button" class="menu-item unavailable" (click)="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Create Employee</h1>
+        <p>Create a new employee account and assign department details.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">A</div>
+        <span>Administrator</span>
+      </div>
+    </header>
+
+    <div class="sample-notice" role="note">
+      UserService creates accounts with the EMPLOYEE role and Active status. These are fixed by the backend.
+    </div>
+
+    @if (feedbackMessage) {
+      <div class="feedback-message" [class.success]="isCreated" role="status">{{ feedbackMessage }}</div>
+    }
+    @if (listRefreshError) {
+      <div class="feedback-message" role="alert">{{ listRefreshError }}</div>
+    }
+    @if (departmentsError) {
+      <div class="feedback-message" role="alert">Departments could not be loaded: {{ departmentsError }}</div>
+    }
+
+    <form #employeeForm="ngForm" (ngSubmit)="createEmployee(employeeForm)" novalidate>
+      <section class="form-card">
+        <h2>Account Details</h2>
+        <div class="form-grid">
+          <div>
+            <label for="username" class="form-label">Username <span class="required">*</span></label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              class="form-control"
+              [(ngModel)]="username"
+              #usernameInput="ngModel"
+              autocomplete="username"
+              required
+              maxlength="50"
+            >
+            @if ((usernameInput.invalid && (usernameInput.touched || employeeForm.submitted)) || (employeeForm.submitted && !username.trim())) {
+              <div class="field-error">Username is required.</div>
+            }
+          </div>
+
+          <div>
+            <label for="role" class="form-label">Role <span class="required">*</span></label>
+            <input id="role" type="text" class="form-control" [value]="role" readonly>
+          </div>
+
+          <div>
+            <label for="password" class="form-label">Password <span class="required">*</span></label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              class="form-control"
+              [(ngModel)]="password"
+              #passwordInput="ngModel"
+              autocomplete="new-password"
+              required
+              minlength="8"
+            >
+            @if ((passwordInput.invalid && (passwordInput.touched || employeeForm.submitted)) || (employeeForm.submitted && password.trim().length < 8)) {
+              <div class="field-error">
+                @if (passwordInput.errors?.['required']) {
+                  Enter a password.
+                } @else {
+                  Password must be at least 8 characters.
+                }
+              </div>
+            }
+          </div>
+
+          <div>
+            <label for="confirmPassword" class="form-label">Confirm Password <span class="required">*</span></label>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type="password"
+              class="form-control"
+              [(ngModel)]="confirmPassword"
+              #confirmPasswordInput="ngModel"
+              autocomplete="new-password"
+              required
+            >
+            @if (confirmPasswordInput.invalid && (confirmPasswordInput.touched || employeeForm.submitted)) {
+              <div class="field-error">Confirm the password.</div>
+            } @else if (passwordsDoNotMatch && (confirmPasswordInput.touched || employeeForm.submitted)) {
+              <div class="field-error">Passwords do not match.</div>
+            }
+          </div>
+
+          <div>
+            <label for="accountStatus" class="form-label">Account Status <span class="required">*</span></label>
+            <input id="accountStatus" type="text" class="form-control" [value]="accountStatus" readonly>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-card">
+        <h2>Employee Details</h2>
+        <div class="form-grid">
+          <div>
+            <label for="fullName" class="form-label">Full Name <span class="required">*</span></label>
+            <input
+              id="fullName"
+              name="fullName"
+              type="text"
+              class="form-control"
+              [(ngModel)]="fullName"
+              #fullNameInput="ngModel"
+              required
+              maxlength="100"
+            >
+            @if ((fullNameInput.invalid && (fullNameInput.touched || employeeForm.submitted)) || (employeeForm.submitted && !fullName.trim())) {
+              <div class="field-error">Full name is required.</div>
+            }
+          </div>
+
+          <div>
+            <label for="email" class="form-label">Email Address <span class="required">*</span></label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              class="form-control"
+              [(ngModel)]="email"
+              #emailInput="ngModel"
+              autocomplete="email"
+              required
+              email
+              maxlength="150"
+            >
+            @if (emailInput.invalid && (emailInput.touched || employeeForm.submitted)) {
+              <div class="field-error">Enter a valid email address.</div>
+            }
+          </div>
+
+          <div>
+            <label for="department" class="form-label">Department <span class="required">*</span></label>
+            <select
+              id="department"
+              name="department"
+              class="form-select"
+              [(ngModel)]="departmentId"
+              #departmentInput="ngModel"
+              required
+              [disabled]="isSubmitting || isLoadingDepartments || departments.length === 0"
+            >
+              <option value="" disabled>Select a department</option>
+              @for (department of departments; track department.departmentId) {
+                <option [ngValue]="department.departmentId">{{ department.departmentName }}</option>
+              }
+            </select>
+            @if (isLoadingDepartments) {
+              <div class="form-text">Loading departments…</div>
+            } @else if (!departmentsError && departments.length === 0) {
+              <div class="form-text">No departments are available. Create a department before adding an employee.</div>
+            }
+            @if (departmentInput.invalid && (departmentInput.touched || employeeForm.submitted)) {
+              <div class="field-error">Select a department.</div>
+            }
+          </div>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline-secondary" (click)="resetForm(employeeForm)" [disabled]="isSubmitting">Reset</button>
+        <a class="btn btn-outline-secondary" routerLink="/admin-dashboard">Cancel</a>
+        <button type="submit" class="btn create-button" [disabled]="isSubmitting || isLoadingDepartments || departments.length === 0">
+          {{ isSubmitting ? 'Creating…' : 'Create Employee' }}
+        </button>
+      </div>
+    </form>
+  </main>
+</div>

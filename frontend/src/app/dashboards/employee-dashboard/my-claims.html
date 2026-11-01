@@ -1,0 +1,217 @@
+<div class="claims-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Employee Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Employee navigation">
+      <a class="menu-item" routerLink="/employee-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/submit-expense">Submit Expense</a>
+      <a class="menu-item active" routerLink="/my-claims">My Claims</a>
+      <a class="menu-item" routerLink="/employee-profile">My Profile</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <a class="menu-item" routerLink="/">Logout</a>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>My Expense Claims</h1>
+        <p>Review your submitted expense claims and approval decisions.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">E</div>
+        <span>Employee</span>
+      </div>
+    </header>
+
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading your claims…</div>
+    }
+
+    <section class="summary-cards" aria-label="Claim summary">
+      <article class="summary-card">
+        <h2>Total Claims</h2>
+        <p>{{ totalClaims }}</p>
+      </article>
+      <article class="summary-card pending">
+        <h2>Pending Claims</h2>
+        <p>{{ pendingClaims }}</p>
+      </article>
+      <article class="summary-card approved">
+        <h2>Approved Claims</h2>
+        <p>{{ approvedClaims }}</p>
+      </article>
+      <article class="summary-card rejected">
+        <h2>Rejected Claims</h2>
+        <p>{{ rejectedClaims }}</p>
+      </article>
+    </section>
+
+    <section class="claims-card">
+      <div class="section-heading">
+        <div>
+          <h2>Claims history</h2>
+          <p>Search and filter your expense claims.</p>
+        </div>
+        <a class="btn submit-btn" routerLink="/submit-expense">Submit New Claim</a>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="claimSearch" class="form-label">Search by Claim ID</label>
+          <input
+            id="claimSearch"
+            name="claimSearch"
+            type="search"
+            class="form-control"
+            placeholder="Enter claim ID"
+            [(ngModel)]="searchClaimId"
+          >
+        </div>
+        <div>
+          <label for="statusFilter" class="form-label">Filter by Status</label>
+          <select id="statusFilter" name="statusFilter" class="form-select" [(ngModel)]="statusFilter">
+            <option value="">All statuses</option>
+            <option value="PENDING">PENDING</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="SUBMITTED">SUBMITTED</option>
+            <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="REJECTED">REJECTED</option>
+            <option value="FINANCE_VERIFICATION">FINANCE_VERIFICATION</option>
+            <option value="PAYMENT_PROCESSING">PAYMENT_PROCESSING</option>
+            <option value="REIMBURSED">REIMBURSED</option>
+          </select>
+        </div>
+        <div>
+          <label for="dateFilter" class="form-label">Filter by Claim Date</label>
+          <input id="dateFilter" name="dateFilter" type="date" class="form-control" [(ngModel)]="dateFilter">
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Claim ID</th>
+              <th scope="col">Claim Description</th>
+              <th scope="col">Claim Date</th>
+              <th scope="col">Total Amount</th>
+              <th scope="col">Submission Date</th>
+              <th scope="col">Current Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (claim of filteredClaims; track claim.claimId) {
+              <tr>
+                <td>#{{ claim.claimId }}</td>
+                <td>{{ claim.claimDescription }}</td>
+                <td>{{ claim.claimDate | date:'mediumDate' }}</td>
+                <td>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</td>
+                <td>{{ claim.submittedAt | date:'mediumDate' }}</td>
+                <td>
+                  <span class="status-badge" [ngClass]="claim.status.toLowerCase()">{{ claim.status }}</span>
+                </td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewDetails(claim)">View Details</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty-state">No claims match your search or filters.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+@if (selectedClaim; as claim) {
+  <div class="details-backdrop" (click)="closeDetails()">
+    <section
+      class="details-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="claimDetailsTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="details-header">
+        <div>
+          <h2 id="claimDetailsTitle">Claim #{{ claim.claimId }} details</h2>
+          <span class="status-badge" [ngClass]="claim.status.toLowerCase()">{{ claim.status }}</span>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close details" (click)="closeDetails()"></button>
+      </header>
+
+      <div class="details-content">
+        <dl class="claim-info">
+          <div><dt>Claim Description</dt><dd>{{ claim.claimDescription }}</dd></div>
+          <div><dt>Claim Date</dt><dd>{{ claim.claimDate | date:'mediumDate' }}</dd></div>
+          <div><dt>Total Claim Amount</dt><dd>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</dd></div>
+          <div><dt>Submission Date</dt><dd>{{ claim.submittedAt | date:'medium' }}</dd></div>
+        </dl>
+
+        <h3>Expense items</h3>
+        <div class="table-responsive">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th scope="col">Expense Category</th>
+                <th scope="col">Description</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Expense Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of claim.items; track $index) {
+                <tr>
+                  <td>{{ item.categoryName }}</td>
+                  <td>{{ item.description }}</td>
+                  <td>{{ item.amount | currency:'INR':'symbol':'1.2-2' }}</td>
+                  <td>{{ item.expenseDate | date:'mediumDate' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Receipts</h3>
+        @if (claim.receipts.length > 0) {
+          <ul class="receipt-list">
+            @for (receipt of claim.receipts; track receipt.receiptId) {
+            <li>
+              <button type="button" class="btn btn-link p-0" (click)="downloadReceipt(claim, receipt)">
+                {{ receipt.fileName }}
+              </button>
+            </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">No receipt information available.</p>
+        }
+
+        <h3>Manager decision</h3>
+        @if (claim.approval; as approval) {
+          <div class="approval-info">
+            <p><strong>Decision:</strong> {{ approval.decision }}</p>
+            <p><strong>Comments:</strong> {{ approval.comments }}</p>
+            <p><strong>Decision date:</strong> {{ approval.decidedAt | date:'medium' }}</p>
+          </div>
+        } @else {
+          <p class="muted">No manager decision or comments available yet.</p>
+        }
+      </div>
+    </section>
+  </div>
+}

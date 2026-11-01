@@ -1,0 +1,86 @@
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
+
+interface ManagerClaim extends ExpenseClaim {
+  employeeName: string;
+}
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  selector: 'app-manager-dashboard',
+  styleUrl: './manager-dashboard.css',
+  templateUrl: './manager-dashboard.html',
+})
+export class ManagerDashboard implements OnInit {
+  private readonly workflowApi = inject(WorkflowApiService);
+
+  claims: ManagerClaim[] = [];
+  selectedClaim: ManagerClaim | null = null;
+  isLoading = true;
+  loadError = '';
+
+  ngOnInit(): void {
+    this.workflowApi
+      .getManagerClaims()
+      .pipe(
+      map((claims) =>
+        claims.filter((claim) =>
+          ['SUBMITTED', 'APPROVED', 'REJECTED'].includes(claim.status),
+        ),
+      ),
+      switchMap((claims) =>
+        claims.length === 0 ? of([]) : forkJoin(claims.map((claim) => this.withDecision(claim))),
+      ),
+      )
+      .subscribe({
+      next: (claims) => {
+        this.claims = claims;
+        this.isLoading = false;
+      },
+      error: (error: unknown) => {
+        this.loadError = this.workflowApi.getErrorMessage(error);
+        this.isLoading = false;
+      },
+      });
+  }
+
+  get pendingClaims(): ManagerClaim[] {
+    return this.claims.filter((claim) => claim.status === 'SUBMITTED');
+  }
+
+  get approvedClaimsCount(): number {
+    return this.claims.filter((claim) => claim.status === 'APPROVED').length;
+  }
+
+  get rejectedClaimsCount(): number {
+    return this.claims.filter((claim) => claim.status === 'REJECTED').length;
+  }
+
+  viewClaimDetails(claim: ManagerClaim): void {
+    this.selectedClaim = claim;
+  }
+
+  closeClaimDetails(): void {
+    this.selectedClaim = null;
+  }
+
+  private withDecision(claim: ExpenseClaim) {
+    return this.workflowApi.getCurrentApproval(claim.claimId).pipe(
+      map((approval) => ({
+        ...claim,
+        employeeName: `Employee #${claim.employeeId}`,
+        status: approval.decision,
+      })),
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 404
+          ? of({ ...claim, employeeName: `Employee #${claim.employeeId}` })
+          : throwError(() => error),
+      ),
+    );
+  }
+}

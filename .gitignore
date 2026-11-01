@@ -13,6 +13,8 @@ application-local.yml
 # Local deployment environment files
 deployment/.env.*
 deployment/*.env
+deployment/expense-test.env
+deployment/.env.dev
 
 # JWT private and public keys
 user-service/keys/

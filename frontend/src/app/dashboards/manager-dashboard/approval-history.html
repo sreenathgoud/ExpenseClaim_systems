@@ -1,0 +1,110 @@
+<div class="history-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Manager Portal</p>
+    </div>
+    <nav class="menu" aria-label="Manager navigation">
+      <a class="menu-item" routerLink="/manager-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/manager/pending-claims">Pending Claims</a>
+      <a class="menu-item active" routerLink="/manager/approval-history">Approval History</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="menu-item unavailable" aria-disabled="true">Logout</span></div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Approval History</h1>
+        <p>View previously approved and rejected employee expense claims.</p>
+      </div>
+      <div class="user-info"><div class="user-avatar">M</div><span>Manager</span></div>
+    </header>
+
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading approval history…</div>
+    }
+
+    <section class="summary-cards" aria-label="Approval history summary">
+      <article class="summary-card"><h2>Total Decisions</h2><p>{{ records.length }}</p></article>
+      <article class="summary-card approved-card"><h2>Approved Claims</h2><p>{{ approvedCount }}</p></article>
+      <article class="summary-card rejected-card"><h2>Rejected Claims</h2><p>{{ rejectedCount }}</p></article>
+    </section>
+
+    <section class="history-card">
+      <div class="section-heading">
+        <div><h2>Previous Decisions</h2><p>Search and filter recorded manager decisions.</p></div>
+      </div>
+      <div class="filters">
+        <div>
+          <label for="historySearch" class="form-label">Search</label>
+          <input id="historySearch" name="historySearch" type="search" class="form-control"
+            placeholder="Claim ID or employee name" [(ngModel)]="searchText">
+        </div>
+        <div>
+          <label for="decisionFilter" class="form-label">Decision</label>
+          <select id="decisionFilter" name="decisionFilter" class="form-select" [(ngModel)]="decisionFilter">
+            <option value="">All decisions</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="REJECTED">REJECTED</option>
+          </select>
+        </div>
+        <div>
+          <label for="decisionDateFilter" class="form-label">Decision date</label>
+          <input id="decisionDateFilter" name="decisionDateFilter" type="date" class="form-control"
+            [(ngModel)]="decisionDateFilter">
+        </div>
+        <div class="clear-filter-wrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="clearFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead><tr>
+            <th scope="col">Claim ID</th><th scope="col">Employee Name</th><th scope="col">Manager ID</th>
+            <th scope="col">Decision</th><th scope="col">Comments</th><th scope="col">Decision Date</th>
+            <th scope="col">Action</th>
+          </tr></thead>
+          <tbody>
+            @for (record of filteredRecords; track record.historyId) {
+              <tr>
+                <td>#{{ record.claimId }}</td><td>{{ record.employeeName }}</td><td>{{ record.managerId }}</td>
+                <td><span class="decision-badge" [ngClass]="record.decision.toLowerCase()">{{ record.decision }}</span></td>
+                <td>{{ record.comments }}</td><td>{{ record.actionAt | date:'medium' }}</td>
+                <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="viewDetails(record)">View Details</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="empty-state">{{ isLoading ? 'Loading approval records…' : 'No approval records match your search or filters.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+@if (selectedRecord; as record) {
+  <div class="details-backdrop" (click)="closeDetails()">
+    <section class="details-panel" role="dialog" aria-modal="true" aria-labelledby="historyDetailsTitle"
+      (click)="$event.stopPropagation()">
+      <header class="details-header">
+        <div><h2 id="historyDetailsTitle">Claim #{{ record.claimId }} Decision</h2>
+          <span class="decision-badge" [ngClass]="record.decision.toLowerCase()">{{ record.decision }}</span></div>
+        <button type="button" class="btn-close" aria-label="Close details" (click)="closeDetails()"></button>
+      </header>
+      <dl class="claim-info">
+        <div><dt>Employee Name</dt><dd>{{ record.employeeName }}</dd></div>
+        <div><dt>Manager ID</dt><dd>{{ record.managerId }}</dd></div>
+        <div><dt>Claim Description</dt><dd>{{ record.claimDescription }}</dd></div>
+        <div><dt>Claim Amount</dt><dd>{{ record.claimAmount | currency:'INR':'symbol':'1.2-2' }}</dd></div>
+        <div><dt>Decision Comments</dt><dd>{{ record.comments }}</dd></div>
+        <div><dt>Decision Date</dt><dd>{{ record.actionAt | date:'medium' }}</dd></div>
+      </dl>
+      <button type="button" class="btn btn-outline-secondary" (click)="closeDetails()">Close</button>
+    </section>
+  </div>
+}

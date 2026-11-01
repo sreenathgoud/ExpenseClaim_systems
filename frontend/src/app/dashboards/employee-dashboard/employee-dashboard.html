@@ -1,0 +1,113 @@
+
+<div class="dashboard-container">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Employee Portal</p>
+    </div>
+
+    <nav class="menu">
+      <a class="menu-item active" routerLink="/employee-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/submit-expense">Submit Expense</a>
+      <a class="menu-item" routerLink="/my-claims">My Claims</a>
+      <a class="menu-item" routerLink="/employee-profile">My Profile</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button type="button" class="menu-item" (click)="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <header class="topbar">
+      <div>
+        <h2>Employee Dashboard</h2>
+        <p>Review and manage your expense claims.</p>
+      </div>
+
+      <div class="user-info">
+        <div class="user-avatar">E</div>
+        <span>Employee</span>
+      </div>
+    </header>
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+
+    <!-- Summary Cards -->
+    <section class="summary-cards">
+
+      <div class="summary-card">
+        <h5>Total Claims</h5>
+        <h2>{{ claims.length }}</h2>
+        <p>All submitted claims</p>
+      </div>
+
+      <div class="summary-card pending">
+        <h5>Pending Claims</h5>
+        <h2>{{ pendingClaims }}</h2>
+        <p>Awaiting approval</p>
+      </div>
+
+      <div class="summary-card approved">
+        <h5>Approved Claims</h5>
+        <h2>{{ approvedClaims }}</h2>
+        <p>Successfully approved</p>
+      </div>
+
+      <div class="summary-card rejected">
+        <h5>Rejected Claims</h5>
+        <h2>{{ rejectedClaims }}</h2>
+        <p>Requires attention</p>
+      </div>
+
+    </section>
+
+    <!-- Recent Claims -->
+    <section class="claims-section">
+
+      <div class="section-header">
+        <h3>Recent Expense Claims</h3>
+        <button class="submit-btn" routerLink="/submit-expense">+ Submit New Claim</button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+          <tr>
+            <th>Claim ID</th>
+            <th>Expense Category</th>
+            <th>Amount</th>
+            <th>Submission Date</th>
+            <th>Status</th>
+          </tr>
+          </thead>
+
+          <tbody>
+          @for (claim of recentClaims; track claim.claimId) {
+            <tr>
+              <td>#{{ claim.claimId }}</td>
+              <td>{{ claim.items[0]?.categoryName ?? '—' }}</td>
+              <td>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</td>
+              <td>{{ claim.submittedAt ?? claim.createdAt | date:'mediumDate' }}</td>
+              <td><span class="status" [ngClass]="claim.status.toLowerCase()">{{ claim.status }}</span></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-state">
+                {{ isLoading ? 'Loading claims…' : 'No claims have been created yet.' }}
+              </td>
+            </tr>
+          }
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+  </main>
+</div>

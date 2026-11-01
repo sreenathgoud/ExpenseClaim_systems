@@ -1,0 +1,216 @@
+<div class="manage-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Administrator Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Administrator navigation">
+      <a class="menu-item" routerLink="/admin-dashboard">Dashboard</a>
+      <a class="menu-item active" routerLink="/admin/manage-employees">Manage Employees</a>
+      <a class="menu-item" routerLink="/admin/create-employee">Create Employee</a>
+      <a class="menu-item" routerLink="/admin/departments">Departments</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button type="button" class="menu-item unavailable" (click)="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Manage Employees</h1>
+        <p>View and manage employee accounts.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">A</div>
+        <span>Administrator</span>
+      </div>
+    </header>
+
+    @if (loadError) {
+      <div class="action-notice" role="alert">
+        Could not load employee accounts: {{ loadError }}
+        <button type="button" class="btn btn-sm btn-outline-primary ms-2" (click)="refreshEmployees()">Retry</button>
+      </div>
+    }
+
+    <section class="summary-cards" aria-label="Employee account summary">
+      <article class="summary-card">
+        <h2>Total Employees</h2>
+        <p>{{ employees.length }}</p>
+      </article>
+      <article class="summary-card active-card">
+        <h2>Active Employees</h2>
+        <p>{{ activeEmployees }}</p>
+      </article>
+      <article class="summary-card inactive-card">
+        <h2>Inactive Employees</h2>
+        <p>{{ inactiveEmployees }}</p>
+      </article>
+    </section>
+
+    @if (actionMessage && !selectedEmployee) {
+      <div class="action-notice" role="status">{{ actionMessage }}</div>
+    }
+
+    <section class="employees-card">
+      <div class="section-heading">
+        <div>
+          <h2>Employee Accounts</h2>
+          <p>Search and filter employee accounts.</p>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="employeeSearch" class="form-label">Search employees</label>
+          <input
+            id="employeeSearch"
+            name="employeeSearch"
+            type="search"
+            class="form-control"
+            placeholder="ID, name, username, or email"
+            [(ngModel)]="searchText"
+          >
+        </div>
+        <div>
+          <label for="roleFilter" class="form-label">Filter by Role</label>
+          <select id="roleFilter" name="roleFilter" class="form-select" [(ngModel)]="roleFilter">
+            <option value="">All roles</option>
+            <option value="ADMIN">ADMIN</option>
+            <option value="EMPLOYEE">EMPLOYEE</option>
+            <option value="MANAGER">MANAGER</option>
+            <option value="FINANCE_EXECUTIVE">FINANCE_EXECUTIVE</option>
+          </select>
+        </div>
+        <div>
+          <label for="statusFilter" class="form-label">Filter by Account Status</label>
+          <select id="statusFilter" name="statusFilter" class="form-select" [(ngModel)]="statusFilter">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+        <div class="clear-filter-wrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="clearFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Employee ID</th>
+              <th scope="col">Full Name</th>
+              <th scope="col">Username</th>
+              <th scope="col">Email</th>
+              <th scope="col">Department</th>
+              <th scope="col">Role</th>
+              <th scope="col">Account Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (isLoading) {
+              <tr><td colspan="8" class="empty-state">Loading employee accounts…</td></tr>
+            } @else {
+            @for (employee of filteredEmployees; track employee.employeeId) {
+              <tr>
+                <td>{{ employee.employeeId }}</td>
+                <td>{{ employee.fullName }}</td>
+                <td>{{ employee.username }}</td>
+                <td>{{ employee.email }}</td>
+                <td>{{ employee.departmentName }}</td>
+                <td>{{ employee.role }}</td>
+                <td>
+                  <span class="status-badge" [class.inactive]="!employee.isActive">
+                    {{ employee.isActive ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="action-buttons">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewEmployee(employee)">View</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="startEditing(employee)">Edit</button>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-outline-danger]="employee.isActive"
+                      [class.btn-outline-success]="!employee.isActive"
+                      (click)="toggleAccountStatus(employee)"
+                    >{{ employee.isActive ? 'Deactivate' : 'Activate' }}</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-state">No employees match your search or filters.</td>
+              </tr>
+            }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+@if (selectedEmployee; as employee) {
+  <div class="details-backdrop" (click)="closeDetails()">
+    <section
+      class="details-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="employeeDetailsTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="details-header">
+        <div>
+          <h2 id="employeeDetailsTitle">{{ editingEmployeeId === employee.employeeId ? 'Edit Employee' : 'Employee Details' }}</h2>
+          <p>Employee ID {{ employee.employeeId }}</p>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close details" (click)="closeDetails()"></button>
+      </header>
+
+      <div class="details-content">
+        @if (editingEmployeeId === employee.employeeId) {
+          <div class="mb-3">
+            <label for="editFullName" class="form-label">Full Name</label>
+            <input id="editFullName" name="editFullName" type="text" class="form-control" [(ngModel)]="editFullName" required>
+          </div>
+          <div class="mb-3">
+            <label for="editEmail" class="form-label">Email</label>
+            <input id="editEmail" name="editEmail" type="email" class="form-control" [(ngModel)]="editEmail" required>
+          </div>
+          <p class="muted">Only Full Name and Email are editable here.</p>
+          @if (actionMessage) {
+            <div class="sample-notice" role="alert">{{ actionMessage }}</div>
+          }
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-outline-secondary" (click)="cancelEditing()">Cancel</button>
+            <button type="button" class="btn save-button" (click)="saveEmployeeChanges()">Save Changes</button>
+          </div>
+        } @else {
+          <dl class="employee-info">
+            <div><dt>Employee ID</dt><dd>{{ employee.employeeId }}</dd></div>
+            <div><dt>User ID</dt><dd>{{ employee.userId }}</dd></div>
+            <div><dt>Full Name</dt><dd>{{ employee.fullName }}</dd></div>
+            <div><dt>Username</dt><dd>{{ employee.username }}</dd></div>
+            <div><dt>Email</dt><dd>{{ employee.email }}</dd></div>
+            <div><dt>Department</dt><dd>{{ employee.departmentName }} (ID {{ employee.departmentId }})</dd></div>
+            <div><dt>Role</dt><dd>{{ employee.role }}</dd></div>
+            <div><dt>Account Status</dt><dd>{{ employee.isActive ? 'Active' : 'Inactive' }}</dd></div>
+            <div><dt>Account Created</dt><dd>{{ employee.createdAt | date:'mediumDate' }}</dd></div>
+          </dl>
+          @if (actionMessage) {
+            <div class="sample-notice action-message" role="status">{{ actionMessage }}</div>
+          }
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-outline-secondary" (click)="closeDetails()">Close</button>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,106 @@
+<div class="dashboard-container">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Administrator Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Administrator navigation">
+      <a class="menu-item active" routerLink="/admin-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/admin/manage-employees">Manage Employees</a>
+      <a class="menu-item" routerLink="/admin/create-employee">Create Employee</a>
+      <a class="menu-item" routerLink="/admin/departments">Departments</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button type="button" class="menu-item unavailable" (click)="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Admin Dashboard</h1>
+        <p>Overview of employee accounts and departments.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">A</div>
+        <span>Administrator</span>
+      </div>
+    </header>
+
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+
+    <section class="summary-cards" aria-label="Employee account summary">
+      <article class="summary-card">
+        <h2>Total Employees</h2>
+        <p>{{ employees.length }}</p>
+      </article>
+      <article class="summary-card active-card">
+        <h2>Active Employees</h2>
+        <p>{{ activeEmployees }}</p>
+      </article>
+      <article class="summary-card inactive-card">
+        <h2>Inactive Employees</h2>
+        <p>{{ inactiveEmployees }}</p>
+      </article>
+      <article class="summary-card department-card">
+        <h2>Total Departments</h2>
+        <p>{{ totalDepartments }}</p>
+      </article>
+    </section>
+
+    <section class="employees-card">
+      <div class="section-heading">
+        <div>
+          <h2>Recent Employee Accounts</h2>
+          <p>Employee and account details from the User Service.</p>
+        </div>
+        <button type="button" class="btn add-employee-button" routerLink="/admin/create-employee">
+          + Add Employee
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Employee ID</th>
+              <th scope="col">Full Name</th>
+              <th scope="col">Username</th>
+              <th scope="col">Email</th>
+              <th scope="col">Department</th>
+              <th scope="col">Role</th>
+              <th scope="col">Account Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (employee of employees; track employee.employeeId) {
+              <tr>
+                <td>{{ employee.employeeId }}</td>
+                <td>{{ employee.fullName }}</td>
+                <td>{{ employee.username }}</td>
+                <td>{{ employee.email }}</td>
+                <td>{{ employee.departmentName }}</td>
+                <td>{{ employee.role }}</td>
+                <td>
+                  <span class="status-badge" [class.inactive]="!employee.isActive">
+                    {{ employee.isActive ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td><span class="action-placeholder">—</span></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-state">No employee accounts to display.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>

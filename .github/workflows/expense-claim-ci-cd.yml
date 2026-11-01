@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - "feature/**"
+      - "integration/**"
       - development
       - main
   pull_request:
     branches:
+      - "integration/**"
       - development
       - main
 
@@ -29,12 +31,14 @@ jobs:
           - expense-service
           - reimbursement
           - user-service
+          - frontend
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up Java 21
+        if: matrix.service != 'frontend'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,7 +47,7 @@ jobs:
           cache-dependency-path: ${{ matrix.service }}/pom.xml
 
       - name: Build and test
-        if: matrix.service != 'discover-server'
+        if: matrix.service != 'discover-server' && matrix.service != 'frontend'
         working-directory: ${{ matrix.service }}
         run: |
           chmod +x ./mvnw
@@ -55,6 +59,22 @@ jobs:
         run: |
           chmod +x ./mvnw
           ./mvnw -B clean verify '-Deureka.client.enabled=false'
+
+      - name: Set up Node.js
+        if: matrix.service == 'frontend'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build and test frontend
+        if: matrix.service == 'frontend'
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test -- --watch=false
 
       - name: Build Docker image
         working-directory: ${{ matrix.service }}
@@ -98,6 +118,7 @@ jobs:
             expense-service
             reimbursement
             user-service
+            frontend
           )
 
           SERVICES=()
@@ -118,10 +139,32 @@ jobs:
           echo "services=$JSON" >> "$GITHUB_OUTPUT"
           echo "Changed services: $JSON"
 
+  deployment-config:
+    name: Validate deployment configuration
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        env:
+          DOCKERHUB_USERNAME: compose-validation
+          USER_DB_URL: jdbc:mysql://localhost:3306/dev_user_db
+          EXPENSE_DB_URL: jdbc:mysql://localhost:3306/dev_expense_db
+          APPROVAL_DB_URL: jdbc:mysql://localhost:3306/dev_approval_db
+          REIMBURSEMENT_DB_URL: jdbc:mysql://localhost:3306/dev_reimbursement_db
+          RDS_DB_USERNAME: compose-validation
+          RDS_DB_PASSWORD: compose-validation
+          JWT_PRIVATE_KEY_HOST_PATH: /tmp/compose-validation/private.pem
+          JWT_PUBLIC_KEY_HOST_PATH: /tmp/compose-validation/public.pem
+        run: docker compose -f deployment/docker-compose.yml config --quiet
+
   publish:
     name: Publish ${{ matrix.service }} to Docker Hub
     if: needs.changes.outputs.services != '[]' && needs.changes.outputs.services != ''
-    needs: changes
+    needs:
+      - changes
+      - deployment-config
     runs-on: ubuntu-latest
 
     strategy:
@@ -147,6 +190,8 @@ jobs:
           SERVICE="${{ matrix.service }}"
           if [[ "$SERVICE" == "reimbursement" ]]; then
             IMAGE="reimbursement-service"
+          elif [[ "$SERVICE" == "frontend" ]]; then
+            IMAGE="expense-claim-frontend"
           else
             IMAGE="$SERVICE"
           fi
@@ -157,7 +202,9 @@ jobs:
         with:
           context: ./${{ matrix.service }}
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ steps.image.outputs.name }}:${{ github.sha }}
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ steps.image.outputs.name }}:${{ github.ref_name == 'main' && 'production' || 'development' }}
 
   deploy:
     name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'development' }}
@@ -184,14 +231,17 @@ jobs:
       - name: Prepare local deployment
         env:
           DEPLOY_ENV_FILE: ${{ secrets.DEPLOY_ENV_FILE }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           SHA: ${{ github.sha }}
           SERVICES_JSON: ${{ needs.changes.outputs.services }}
           PROJECT: expense-claim-${{ github.ref_name == 'main' && 'production' || 'development' }}
           GATEWAY_PORT: ${{ github.ref_name == 'main' && '8081' || '8080' }}
+          FRONTEND_PORT: ${{ github.ref_name == 'main' && '8082' || '80' }}
         shell: bash
         run: |
           set -euo pipefail
           : "${DEPLOY_ENV_FILE:?Missing DEPLOY_ENV_FILE environment secret}"
+          : "${DOCKERHUB_USERNAME:?Missing DOCKERHUB_USERNAME repository secret}"
 
           DIR="$HOME/expense-claim/$PROJECT"
           mkdir -p "$DIR"
@@ -213,14 +263,18 @@ jobs:
           umask 077
           printf '%s\n' "$DEPLOY_ENV_FILE" > "$DIR/.env"
           printf 'GATEWAY_HOST_PORT=%s\n' "$GATEWAY_PORT" >> "$DIR/.env"
+          printf 'FRONTEND_HOST_PORT=%s\n' "$FRONTEND_PORT" >> "$DIR/.env"
+          printf 'DOCKERHUB_USERNAME=%s\n' "$DOCKERHUB_USERNAME" >> "$DIR/.env"
 
           sed -i \
+            -e '/^DOCKERHUB_USERNAME=/d' \
             -e '/^USER_IMAGE_TAG=/d' \
             -e '/^EXPENSE_IMAGE_TAG=/d' \
             -e '/^APPROVAL_IMAGE_TAG=/d' \
             -e '/^REIMBURSEMENT_IMAGE_TAG=/d' \
             -e '/^DISCOVER_IMAGE_TAG=/d' \
             -e '/^APIGATEWAY_IMAGE_TAG=/d' \
+            -e '/^FRONTEND_IMAGE_TAG=/d' \
             "$DIR/.env"
 
           mapfile -t SERVICES < <(jq -r '.[]' <<< "$SERVICES_JSON")
@@ -245,8 +299,11 @@ jobs:
           set_tag reimbursement REIMBURSEMENT_IMAGE_TAG
           set_tag discover-server DISCOVER_IMAGE_TAG
           set_tag apigateway-service APIGATEWAY_IMAGE_TAG
+          set_tag frontend FRONTEND_IMAGE_TAG
 
           chmod 600 "$DIR/.env"
+          docker compose --project-name "$PROJECT" --env-file "$DIR/.env" \
+            -f "$DIR/docker-compose.yml" config --quiet
           echo "Prepared deployment configuration for $PROJECT."
           echo "Changed services: ${SERVICES[*]}"
 
@@ -256,11 +313,17 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           SERVICES_JSON: ${{ needs.changes.outputs.services }}
           PROJECT: expense-claim-${{ github.ref_name == 'main' && 'production' || 'development' }}
+          GATEWAY_PORT: ${{ github.ref_name == 'main' && '8081' || '8080' }}
+          FRONTEND_PORT: ${{ github.ref_name == 'main' && '8082' || '80' }}
         shell: bash
         run: |
           set -euo pipefail
           : "${DOCKERHUB_USERNAME:?Missing DOCKERHUB_USERNAME}"
           : "${DOCKERHUB_TOKEN:?Missing DOCKERHUB_TOKEN}"
+          command -v curl >/dev/null || {
+            echo "curl is required on the EC2 self-hosted runner for deployment checks."
+            exit 1
+          }
 
           DIR="$HOME/expense-claim/$PROJECT"
           cd "$DIR"
@@ -271,20 +334,12 @@ jobs:
             exit 0
           fi
 
-          DOCKER_CONFIG="$(mktemp -d)"
-          export DOCKER_CONFIG
-          cleanup() { rm -rf "$DOCKER_CONFIG"; }
-          trap cleanup EXIT
-
-          printf '%s' "$DOCKERHUB_TOKEN" |
-            docker login --username "$DOCKERHUB_USERNAME" --password-stdin
-
           FIRST_DEPLOY=false
           if [[ ! -f .initialized ]]; then
-            echo "First deployment: starting all six services."
+            echo "First deployment: starting the complete application stack."
             DEPLOY_SERVICES=(
               discover-server user-service expense-service approval-service
-              reimbursement apigateway-service
+              reimbursement apigateway-service frontend
             )
             FIRST_DEPLOY=true
           else
@@ -293,15 +348,65 @@ jobs:
           fi
 
           COMPOSE=(docker compose --project-name "$PROJECT" --env-file .env -f docker-compose.yml)
+          STACK_UPDATE_STARTED=false
+
+          rollback_deployment() {
+            if [[ -f .env.previous && -f docker-compose.yml.previous ]]; then
+              cp .env.previous .env
+              cp docker-compose.yml.previous docker-compose.yml
+              chmod 600 .env
+              if [[ "$STACK_UPDATE_STARTED" == true ]]; then
+                ROLLBACK_COMPOSE=(docker compose --project-name "$PROJECT" --env-file .env -f docker-compose.yml)
+                if "${ROLLBACK_COMPOSE[@]}" pull "${DEPLOY_SERVICES[@]}" &&
+                   "${ROLLBACK_COMPOSE[@]}" up -d --no-deps "${DEPLOY_SERVICES[@]}"; then
+                  echo "Rollback commands completed."
+                else
+                  echo "ERROR: Rollback did not complete successfully."
+                fi
+              else
+                echo "Restored the previous deployment configuration; running containers were not changed."
+              fi
+            else
+              echo "No previous deployment exists; removing this first deployment."
+              "${COMPOSE[@]}" down || true
+            fi
+
+            "${COMPOSE[@]}" ps || true
+          }
+
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          cleanup() { rm -rf "$DOCKER_CONFIG"; }
+          trap cleanup EXIT
+
+          if ! printf '%s' "$DOCKERHUB_TOKEN" |
+            docker login --username "$DOCKERHUB_USERNAME" --password-stdin; then
+            echo "Docker Hub login failed."
+            rollback_deployment
+            exit 1
+          fi
 
           echo "Pulling selected Docker images..."
-          "${COMPOSE[@]}" pull "${DEPLOY_SERVICES[@]}"
+          if ! "${COMPOSE[@]}" pull "${DEPLOY_SERVICES[@]}"; then
+            echo "Image pull failed."
+            rollback_deployment
+            exit 1
+          fi
 
           echo "Starting selected services..."
+          STACK_UPDATE_STARTED=true
           if [[ "$FIRST_DEPLOY" == true ]]; then
-            "${COMPOSE[@]}" up -d
+            if ! "${COMPOSE[@]}" up -d; then
+              echo "Compose startup failed."
+              rollback_deployment
+              exit 1
+            fi
           else
-            "${COMPOSE[@]}" up -d --no-deps "${DEPLOY_SERVICES[@]}"
+            if ! "${COMPOSE[@]}" up -d --no-deps "${DEPLOY_SERVICES[@]}"; then
+              echo "Compose update failed."
+              rollback_deployment
+              exit 1
+            fi
           fi
 
           for SERVICE in "${DEPLOY_SERVICES[@]}"; do
@@ -319,24 +424,62 @@ jobs:
             if [[ "$RUNNING" != true ]]; then
               echo "Service failed to reach running state: $SERVICE"
               echo "Starting rollback."
+              rollback_deployment
+              exit 1
+            fi
+          done
 
-              if [[ -f .env.previous && -f docker-compose.yml.previous ]]; then
-                cp .env.previous .env
-                cp docker-compose.yml.previous docker-compose.yml
-                chmod 600 .env
-                ROLLBACK_COMPOSE=(docker compose --project-name "$PROJECT" --env-file .env -f docker-compose.yml)
-                if "${ROLLBACK_COMPOSE[@]}" pull "${DEPLOY_SERVICES[@]}" &&
-                   "${ROLLBACK_COMPOSE[@]}" up -d --no-deps "${DEPLOY_SERVICES[@]}"; then
-                  echo "Rollback commands completed."
-                else
-                  echo "ERROR: Rollback did not complete successfully."
-                fi
-              else
-                echo "No previous deployment exists; removing this first deployment."
-                "${COMPOSE[@]}" down || true
+          wait_for_status() {
+            local description="$1"
+            local url="$2"
+            local expected_status="$3"
+            local status=""
+
+            for ATTEMPT in $(seq 1 60); do
+              status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+                --max-time 5 "$url" 2>/dev/null || true)"
+              if [[ "$status" == "$expected_status" ]]; then
+                echo "$description is responding (HTTP $status)."
+                return 0
               fi
+              sleep 3
+            done
 
-              "${COMPOSE[@]}" ps || true
+            echo "$description did not return HTTP $expected_status (last status: ${status:-no response})."
+            return 1
+          }
+
+          GATEWAY_URL="http://127.0.0.1:$GATEWAY_PORT"
+          FRONTEND_URL="http://127.0.0.1:$FRONTEND_PORT"
+          HEALTH_CHECKS=(
+            "Frontend|$FRONTEND_URL/|200"
+            "Expense Service via Eureka and RDS|$GATEWAY_URL/api/expense-categories|200"
+            "Reimbursement Service via Eureka and RDS|$GATEWAY_URL/api/reimbursements|200"
+            "User Service via Eureka and RDS|$GATEWAY_URL/api/auth/login|401"
+            "Approval Service via Eureka|$GATEWAY_URL/api/claims/0/approval|401"
+          )
+
+          for CHECK in "${HEALTH_CHECKS[@]}"; do
+            IFS='|' read -r DESCRIPTION URL EXPECTED_STATUS <<< "$CHECK"
+            if [[ "$DESCRIPTION" == "User Service via Eureka and RDS" ]]; then
+              for ATTEMPT in $(seq 1 60); do
+                STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+                  --max-time 5 --header 'Content-Type: application/json' \
+                  --data '{"username":"__deployment_probe__","password":"invalid"}' \
+                  "$URL" 2>/dev/null || true)"
+                if [[ "$STATUS" == "$EXPECTED_STATUS" ]]; then
+                  echo "$DESCRIPTION is responding (HTTP $STATUS)."
+                  break
+                fi
+                sleep 3
+              done
+              if [[ "${STATUS:-}" != "$EXPECTED_STATUS" ]]; then
+                echo "$DESCRIPTION did not return HTTP $EXPECTED_STATUS (last status: ${STATUS:-no response})."
+                rollback_deployment
+                exit 1
+              fi
+            elif ! wait_for_status "$DESCRIPTION" "$URL" "$EXPECTED_STATUS"; then
+              rollback_deployment
               exit 1
             fi
           done
