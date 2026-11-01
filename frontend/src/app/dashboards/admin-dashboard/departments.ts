@@ -10,7 +10,7 @@ type DepartmentEmployee = EmployeeAccount;
 interface Department {
   departmentId: number;
   departmentName: string;
-  managerId: number | null;
+  managerEmployeeId: number | null;
 }
 
 @Component({
@@ -26,9 +26,13 @@ export class Departments implements OnInit {
   searchText = '';
   managerFilter: 'assigned' | 'unassigned' | '' = '';
   selectedDepartment: Department | null = null;
+  selectedManagerEmployeeId: number | null = null;
   departments: Department[] = [];
   employees: DepartmentEmployee[] = [];
   loadError = '';
+  managerAssignmentMessage = '';
+  managerAssignmentError = '';
+  savingManagerDepartmentId: number | null = null;
 
   ngOnInit(): void {
     forkJoin({
@@ -36,15 +40,7 @@ export class Departments implements OnInit {
       employees: this.employeeApi.refreshEmployees(),
     }).subscribe({
       next: ({ departments, employees }) => {
-        this.departments = departments.map((department) => ({
-          ...department,
-          managerId:
-            employees.find(
-              (employee) =>
-                employee.departmentId === department.departmentId &&
-                employee.role === 'MANAGER',
-            )?.employeeId ?? null,
-        }));
+        this.departments = departments;
         this.employees = employees;
       },
       error: (error: unknown) => {
@@ -60,7 +56,7 @@ export class Departments implements OnInit {
         !query ||
         String(department.departmentId).includes(query) ||
         department.departmentName.toLowerCase().includes(query);
-      const hasManager = department.managerId !== null;
+      const hasManager = department.managerEmployeeId !== null;
       const matchesManager =
         !this.managerFilter ||
         (this.managerFilter === 'assigned' ? hasManager : !hasManager);
@@ -73,7 +69,7 @@ export class Departments implements OnInit {
   }
 
   get departmentsWithManagers(): number {
-    return this.departments.filter((department) => department.managerId !== null).length;
+    return this.departments.filter((department) => department.managerEmployeeId !== null).length;
   }
 
   employeesInDepartment(departmentId: number): DepartmentEmployee[] {
@@ -81,19 +77,55 @@ export class Departments implements OnInit {
   }
 
   managerFor(department: Department): DepartmentEmployee | null {
-    if (department.managerId === null) {
+    if (department.managerEmployeeId === null) {
       return null;
     }
 
-    return this.employees.find((employee) => employee.employeeId === department.managerId) ?? null;
+    return this.employees.find((employee) => employee.employeeId === department.managerEmployeeId) ?? null;
+  }
+
+  managersInDepartment(departmentId: number): DepartmentEmployee[] {
+    return this.employees.filter(
+      (employee) =>
+        employee.departmentId === departmentId &&
+        employee.role === 'MANAGER' &&
+        employee.isActive,
+    );
   }
 
   viewDepartment(department: Department): void {
     this.selectedDepartment = department;
+    this.selectedManagerEmployeeId = department.managerEmployeeId;
+    this.managerAssignmentMessage = '';
+    this.managerAssignmentError = '';
+  }
+
+  assignManager(department: Department): void {
+    if (this.savingManagerDepartmentId !== null) return;
+
+    this.savingManagerDepartmentId = department.departmentId;
+    this.managerAssignmentMessage = '';
+    this.managerAssignmentError = '';
+    this.employeeApi
+      .assignDepartmentManager(department.departmentId, this.selectedManagerEmployeeId)
+      .subscribe({
+        next: (updatedDepartment) => {
+          department.managerEmployeeId = updatedDepartment.managerEmployeeId;
+          this.selectedManagerEmployeeId = updatedDepartment.managerEmployeeId;
+          this.managerAssignmentMessage = 'Department manager assignment was saved.';
+          this.savingManagerDepartmentId = null;
+        },
+        error: (error: unknown) => {
+          this.managerAssignmentError = this.employeeApi.getErrorMessage(error);
+          this.savingManagerDepartmentId = null;
+        },
+      });
   }
 
   closeDetails(): void {
     this.selectedDepartment = null;
+    this.managerAssignmentMessage = '';
+    this.managerAssignmentError = '';
   }
 
   clearFilters(): void {

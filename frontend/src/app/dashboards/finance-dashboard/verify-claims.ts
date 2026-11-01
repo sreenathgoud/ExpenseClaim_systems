@@ -3,7 +3,6 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
-import { AuthenticationService } from '../../auth/authentication.service';
 import { ExpenseClaim, Reimbursement, WorkflowApiService } from '../../services/workflow-api.service';
 
 interface ReimbursementRecord extends Reimbursement {
@@ -18,7 +17,6 @@ interface ReimbursementRecord extends Reimbursement {
   templateUrl: './verify-claims.html',
 })
 export class VerifyClaims implements OnInit {
-  private readonly authentication = inject(AuthenticationService);
   private readonly workflowApi = inject(WorkflowApiService);
 
   searchText = '';
@@ -107,12 +105,7 @@ export class VerifyClaims implements OnInit {
   verifyClaim(): void {
     const record = this.selectedReimbursement;
     const amount = this.approvedAmountInput;
-    const verifiedBy = this.authentication.getUserId();
     if (!record || record.financeStatus !== 'PENDING' || this.isSubmitting) return;
-    if (verifiedBy === null) {
-      this.validationMessage = 'Your session is missing a user ID. Sign in again.';
-      return;
-    }
     if (amount === null || !Number.isFinite(amount) || amount <= 0) {
       this.validationMessage = 'Enter an approved amount greater than zero.';
       return;
@@ -126,7 +119,7 @@ export class VerifyClaims implements OnInit {
     }
 
     this.isSubmitting = true;
-    this.workflowApi.verifyReimbursement(record.reimbursementId, verifiedBy, amount).subscribe({
+    this.workflowApi.verifyReimbursement(record.reimbursementId, amount).subscribe({
       next: (updatedRecord) => {
         Object.assign(record, updatedRecord);
         this.actionMessage = `Reimbursement #${record.reimbursementId} was verified.`;
@@ -142,14 +135,9 @@ export class VerifyClaims implements OnInit {
 
   rejectClaim(): void {
     const record = this.selectedReimbursement;
-    const verifiedBy = this.authentication.getUserId();
     const reason = this.rejectionReasonInput.trim();
     this.validationMessage = '';
     if (!record || record.financeStatus !== 'PENDING' || this.isSubmitting) return;
-    if (verifiedBy === null) {
-      this.validationMessage = 'Your session is missing a user ID. Sign in again.';
-      return;
-    }
     if (!reason) {
       this.validationMessage = 'A rejection reason is required.';
       return;
@@ -157,7 +145,7 @@ export class VerifyClaims implements OnInit {
     if (!window.confirm(`Reject reimbursement #${record.reimbursementId}?`)) return;
 
     this.isSubmitting = true;
-    this.workflowApi.rejectReimbursement(record.reimbursementId, verifiedBy, reason).subscribe({
+    this.workflowApi.rejectReimbursement(record.reimbursementId, reason).subscribe({
       next: (updatedRecord) => {
         Object.assign(record, updatedRecord);
         this.actionMessage = `Reimbursement #${record.reimbursementId} was rejected.`;
@@ -172,7 +160,7 @@ export class VerifyClaims implements OnInit {
   }
 
   private withClaimAmount(item: Reimbursement) {
-    return this.workflowApi.getManagerClaim(item.claimId).pipe(
+    return this.workflowApi.getFinanceClaim(item.claimId).pipe(
       map((claim: ExpenseClaim) => ({ ...item, claimAmount: claim.claimAmount })),
     );
   }

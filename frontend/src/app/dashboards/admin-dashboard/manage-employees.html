@@ -203,8 +203,28 @@
             <div><dt>Account Status</dt><dd>{{ employee.isActive ? 'Active' : 'Inactive' }}</dd></div>
             <div><dt>Account Created</dt><dd>{{ employee.createdAt | date:'mediumDate' }}</dd></div>
           </dl>
-          @if (actionMessage) {
-            <div class="sample-notice action-message" role="status">{{ actionMessage }}</div>
+          @if (employee.role !== 'ADMIN') {
+            <div class="mb-3">
+              <label for="employeeRole" class="form-label">Account Role</label>
+              <select id="employeeRole" name="employeeRole" class="form-select" [(ngModel)]="selectedRole">
+                @for (role of assignableRoles; track role) {
+                  <option [ngValue]="role">{{ role }}</option>
+                }
+              </select>
+            </div>
+            @if (actionMessage) {
+              <div class="sample-notice action-message" role="status">{{ actionMessage }}</div>
+            }
+            <div class="dialog-actions">
+              <button
+                type="button"
+                class="btn save-button"
+                [disabled]="isSavingRole || selectedRole === employee.role"
+                (click)="updateEmployeeRole(employee)"
+              >{{ isSavingRole ? 'Saving…' : 'Save Role' }}</button>
+            </div>
+          } @else {
+            <p class="muted">Administrator roles cannot be changed here.</p>
           }
           <div class="dialog-actions">
             <button type="button" class="btn btn-outline-secondary" (click)="closeDetails()">Close</button>

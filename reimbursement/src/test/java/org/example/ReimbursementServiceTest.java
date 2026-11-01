@@ -34,6 +34,7 @@ class ReimbursementServiceTest {
     void createReimbursementSuccessfully() {
         ReimbursementRequestDTO request = new ReimbursementRequestDTO();
         request.setClaimId(10L);
+        request.setEmployeeId(101L);
 
         when(reimbursementRepository.save(any(Reimbursement.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -42,6 +43,7 @@ class ReimbursementServiceTest {
                 reimbursementService.createReimbursement(request);
 
         assertEquals(10L, result.getClaimId());
+        assertEquals(101L, result.getEmployeeId());
         verify(reimbursementRepository).save(any(Reimbursement.class));
     }
 
@@ -57,11 +59,42 @@ class ReimbursementServiceTest {
     void createReimbursementWithInvalidClaimId() {
         ReimbursementRequestDTO request = new ReimbursementRequestDTO();
         request.setClaimId(0L);
+        request.setEmployeeId(101L);
 
         assertThrows(IllegalArgumentException.class,
                 () -> reimbursementService.createReimbursement(request));
 
         verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
+    void createReimbursementRequiresEmployeeId() {
+        ReimbursementRequestDTO request = new ReimbursementRequestDTO();
+        request.setClaimId(10L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> reimbursementService.createReimbursement(request));
+
+        verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
+    void createsLegacyReimbursementOwnerOnRepeatRequest() {
+        Reimbursement existing = new Reimbursement();
+        existing.setClaimId(10L);
+        when(reimbursementRepository.findByClaimId(10L))
+                .thenReturn(Optional.of(existing));
+        when(reimbursementRepository.save(existing)).thenReturn(existing);
+
+        ReimbursementRequestDTO request = new ReimbursementRequestDTO();
+        request.setClaimId(10L);
+        request.setEmployeeId(101L);
+
+        Reimbursement result = reimbursementService.createReimbursement(request);
+
+        assertSame(existing, result);
+        assertEquals(101L, result.getEmployeeId());
+        verify(reimbursementRepository).save(existing);
     }
 
     @Test
@@ -100,6 +133,55 @@ class ReimbursementServiceTest {
 
         assertThrows(ResourceNotFoundException.class,
                 () -> reimbursementService.getReimbursementById(999L));
+    }
+
+    @Test
+    void getReimbursementByClaimIdSuccessfully() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setClaimId(10L);
+        when(reimbursementRepository.findByClaimId(10L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertSame(reimbursement, reimbursementService.getReimbursementByClaimId(10L));
+    }
+
+    @Test
+    void getReimbursementByMissingClaimIdReturnsNotFound() {
+        when(reimbursementRepository.findByClaimId(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> reimbursementService.getReimbursementByClaimId(999L));
+    }
+
+    @Test
+    void assignsEmployeeOwnerToLegacyReimbursement() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(12L);
+        when(reimbursementRepository.findById(12L))
+                .thenReturn(Optional.of(reimbursement));
+        when(reimbursementRepository.save(reimbursement)).thenReturn(reimbursement);
+
+        Reimbursement result =
+                reimbursementService.assignEmployeeOwnerIfMissing(12L, 101L);
+
+        assertSame(reimbursement, result);
+        assertEquals(101L, result.getEmployeeId());
+        verify(reimbursementRepository).save(reimbursement);
+    }
+
+    @Test
+    void doesNotReassignLegacyReimbursementToAnotherEmployee() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(12L);
+        reimbursement.setEmployeeId(101L);
+        when(reimbursementRepository.findById(12L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> reimbursementService.assignEmployeeOwnerIfMissing(12L, 202L));
+
+        verify(reimbursementRepository, never()).save(any());
     }
 
     @Test

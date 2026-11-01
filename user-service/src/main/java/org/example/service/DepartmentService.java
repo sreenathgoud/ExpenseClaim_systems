@@ -17,5 +17,7 @@ public interface DepartmentService {
 
     Department updateDepartment(Long id, DepartmentRequestDto request);
 
+    Department assignManager(Long departmentId, Long managerEmployeeId);
+
     void deleteDepartment(Long id);
 }

@@ -61,7 +61,7 @@ export class FinanceDashboard implements OnInit {
   }
 
   private withClaimAmount(item: Reimbursement) {
-    return this.workflowApi.getManagerClaim(item.claimId).pipe(
+    return this.workflowApi.getFinanceClaim(item.claimId).pipe(
       map((claim: ExpenseClaim) => ({ ...item, claimAmount: claim.claimAmount })),
     );
   }

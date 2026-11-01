@@ -99,7 +99,7 @@
                 <td>{{ department.departmentId }}</td>
                 <td>{{ department.departmentName }}</td>
                 <td>{{ managerFor(department)?.fullName ?? 'Not assigned' }}</td>
-                <td>{{ department.managerId ?? '—' }}</td>
+                <td>{{ department.managerEmployeeId ?? '—' }}</td>
                 <td>{{ employeesInDepartment(department.departmentId).length }}</td>
                 <td>
                   <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewDepartment(department)">
@@ -144,6 +144,34 @@
           } @else {
             <p class="muted">No manager is assigned to this department.</p>
           }
+          <label for="departmentManager" class="form-label">Assign an active manager in this department</label>
+          <select
+            id="departmentManager"
+            name="departmentManager"
+            class="form-select"
+            [(ngModel)]="selectedManagerEmployeeId"
+            [disabled]="savingManagerDepartmentId !== null"
+          >
+            <option [ngValue]="null">No manager assigned</option>
+            @for (manager of managersInDepartment(department.departmentId); track manager.employeeId) {
+              <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option>
+            }
+          </select>
+          @if (managersInDepartment(department.departmentId).length === 0) {
+            <p class="muted mt-2">First assign the MANAGER role to an active employee in this department.</p>
+          }
+          @if (managerAssignmentError) {
+            <div class="sample-notice mt-3" role="alert">{{ managerAssignmentError }}</div>
+          }
+          @if (managerAssignmentMessage) {
+            <div class="sample-notice mt-3" role="status">{{ managerAssignmentMessage }}</div>
+          }
+          <button
+            type="button"
+            class="btn btn-primary mt-3"
+            [disabled]="savingManagerDepartmentId !== null || selectedManagerEmployeeId === department.managerEmployeeId"
+            (click)="assignManager(department)"
+          >{{ savingManagerDepartmentId === department.departmentId ? 'Saving…' : 'Save Manager Assignment' }}</button>
         </section>
 
         <h3>Employees in this Department ({{ employeesInDepartment(department.departmentId).length }})</h3>

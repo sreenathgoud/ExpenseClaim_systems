@@ -10,6 +10,7 @@ public interface ExpenseClaimRepository
         extends JpaRepository<ExpenseClaim, Long> {
 
     List<ExpenseClaim> findByEmployeeIdOrderByCreatedAtDesc(Long employeeId);
+    List<ExpenseClaim> findByEmployeeIdInOrderByCreatedAtDesc(List<Long> employeeIds);
 
     List<ExpenseClaim> findByStatus(ExpenseClaim.ClaimStatus status);
     List<ExpenseClaim> findByStatusOrderBySubmittedAtAsc(

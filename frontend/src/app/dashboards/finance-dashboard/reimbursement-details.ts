@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -73,6 +74,14 @@ export class ReimbursementDetails implements OnInit {
       this.actionMessage = 'Payment amount cannot exceed the approved amount.';
       return;
     }
+    if (
+      this.transactionStatus === 'COMPLETED' &&
+      !window.confirm(
+        `Confirm that ${this.amount.toFixed(2)} was manually provided. This only records the outcome and does not transfer funds.`,
+      )
+    ) {
+      return;
+    }
 
     this.isSubmitting = true;
     this.workflowApi
@@ -94,8 +103,9 @@ export class ReimbursementDetails implements OnInit {
         next: ({ reimbursement: updatedReimbursement, transactions }) => {
           this.reimbursement = updatedReimbursement;
           this.transactions = transactions;
-          this.actionMessage =
-            'Payment transaction recorded. This records the outcome; it does not transfer funds.';
+          this.actionMessage = this.transactionStatus === 'COMPLETED'
+            ? 'Manual payment recorded as completed. No funds were transferred by this app.'
+            : 'Manual payment record saved. No funds were transferred by this app.';
           this.isSubmitting = false;
         },
         error: (error: unknown) => {

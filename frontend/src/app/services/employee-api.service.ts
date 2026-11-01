@@ -6,6 +6,7 @@ import { API_GATEWAY_BASE_URL, BackendRole } from '../auth/authentication.servic
 export interface Department {
   departmentId: number;
   departmentName: string;
+  managerEmployeeId: number | null;
 }
 
 export interface DepartmentRequest {
@@ -18,6 +19,7 @@ export interface CreateEmployeeAccountRequest {
   fullName: string;
   email: string;
   departmentId: number;
+  role: Exclude<BackendRole, 'ADMIN'>;
 }
 
 export interface EmployeeResponse {
@@ -64,6 +66,16 @@ export class EmployeeApiService {
     return this.http.put<Department>(
       `${API_GATEWAY_BASE_URL}/api/departments/${departmentId}`,
       request,
+    );
+  }
+
+  assignDepartmentManager(
+    departmentId: number,
+    managerEmployeeId: number | null,
+  ): Observable<Department> {
+    return this.http.put<Department>(
+      `${API_GATEWAY_BASE_URL}/api/departments/${departmentId}/manager`,
+      { managerEmployeeId },
     );
   }
 

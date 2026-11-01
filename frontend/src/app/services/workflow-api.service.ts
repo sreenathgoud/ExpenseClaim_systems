@@ -154,6 +154,12 @@ export class WorkflowApiService {
     );
   }
 
+  getFinanceClaim(claimId: number): Observable<ExpenseClaim> {
+    return this.http.get<ExpenseClaim>(
+      `${this.apiUrl}/expense-claims/finance/${claimId}`,
+    );
+  }
+
   getClaimReceipts(claimId: number, employeeId: number): Observable<ClaimReceipt[]> {
     return this.http.get<ClaimReceipt[]>(
       `${this.apiUrl}/expense-claims/${claimId}/receipts`,
@@ -190,31 +196,36 @@ export class WorkflowApiService {
     return this.http.get<Reimbursement>(`${this.apiUrl}/reimbursements/${reimbursementId}`);
   }
 
-  createReimbursement(claimId: number): Observable<Reimbursement> {
-    return this.http.post<Reimbursement>(`${this.apiUrl}/reimbursements`, { claimId });
+  getReimbursementByClaimId(claimId: number): Observable<Reimbursement> {
+    return this.http.get<Reimbursement>(`${this.apiUrl}/reimbursements/claim/${claimId}`);
+  }
+
+  createReimbursement(claimId: number, employeeId: number): Observable<Reimbursement> {
+    return this.http.post<Reimbursement>(`${this.apiUrl}/reimbursements`, {
+      claimId,
+      employeeId,
+    });
   }
 
   verifyReimbursement(
     reimbursementId: number,
-    verifiedBy: number,
     approvedAmount: number,
   ): Observable<Reimbursement> {
     return this.http.put<Reimbursement>(
       `${this.apiUrl}/reimbursements/${reimbursementId}/verify`,
       null,
-      { params: { verifiedBy, approvedAmount } },
+      { params: { approvedAmount } },
     );
   }
 
   rejectReimbursement(
     reimbursementId: number,
-    verifiedBy: number,
     reason: string,
   ): Observable<Reimbursement> {
     return this.http.put<Reimbursement>(
       `${this.apiUrl}/reimbursements/${reimbursementId}/reject`,
       null,
-      { params: { verifiedBy, reason } },
+      { params: { reason } },
     );
   }
 

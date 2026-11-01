@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import { AuthenticationService } from '../../auth/authentication.service';
 import { routes } from '../../app.routes';
 import { Reimbursement, WorkflowApiService } from '../../services/workflow-api.service';
 import { VerifyClaims } from './verify-claims';
@@ -11,7 +10,7 @@ describe('VerifyClaims', () => {
   let reimbursements: Reimbursement[];
   let workflowApi: {
     getReimbursements: ReturnType<typeof vi.fn>;
-    getManagerClaim: ReturnType<typeof vi.fn>;
+    getFinanceClaim: ReturnType<typeof vi.fn>;
     verifyReimbursement: ReturnType<typeof vi.fn>;
     rejectReimbursement: ReturnType<typeof vi.fn>;
     getErrorMessage: ReturnType<typeof vi.fn>;
@@ -27,20 +26,20 @@ describe('VerifyClaims', () => {
     ];
     workflowApi = {
       getReimbursements: vi.fn(() => of(reimbursements)),
-      getManagerClaim: vi.fn((claimId: number) => of({ claimId, claimAmount: 1500 })),
-      verifyReimbursement: vi.fn((id: number, verifiedBy: number, approvedAmount: number) =>
+      getFinanceClaim: vi.fn((claimId: number) => of({ claimId, claimAmount: 1500 })),
+      verifyReimbursement: vi.fn((id: number, approvedAmount: number) =>
         of({
           ...reimbursements.find((item) => item.reimbursementId === id)!,
           financeStatus: 'VERIFIED',
-          verifiedBy,
+          verifiedBy: 4001,
           approvedAmount,
         }),
       ),
-      rejectReimbursement: vi.fn((id: number, verifiedBy: number, rejectionReason: string) =>
+      rejectReimbursement: vi.fn((id: number, rejectionReason: string) =>
         of({
           ...reimbursements.find((item) => item.reimbursementId === id)!,
           financeStatus: 'REJECTED',
-          verifiedBy,
+          verifiedBy: 4001,
           rejectionReason,
         }),
       ),
@@ -51,7 +50,6 @@ describe('VerifyClaims', () => {
       providers: [
         provideRouter(routes),
         { provide: WorkflowApiService, useValue: workflowApi },
-        { provide: AuthenticationService, useValue: { getUserId: () => 4001 } },
       ],
     }).compileComponents();
   });
@@ -108,7 +106,7 @@ describe('VerifyClaims', () => {
     component.approvedAmountInput = 1200;
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     component.verifyClaim();
-    expect(workflowApi.verifyReimbursement).toHaveBeenCalledWith(7003, 4001, 1200);
+    expect(workflowApi.verifyReimbursement).toHaveBeenCalledWith(7003, 1200);
     expect(record.approvedAmount).toBe(1200);
     expect(record.financeStatus).toBe('VERIFIED');
     expect(record.verifiedBy).toBe(4001);
@@ -131,7 +129,6 @@ describe('VerifyClaims', () => {
     component.rejectClaim();
     expect(workflowApi.rejectReimbursement).toHaveBeenCalledWith(
       7005,
-      4001,
       'Supporting document is unclear.',
     );
     expect(record.financeStatus).toBe('REJECTED');

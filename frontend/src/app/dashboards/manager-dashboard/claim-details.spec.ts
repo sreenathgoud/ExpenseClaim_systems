@@ -14,7 +14,7 @@ describe('ClaimDetails', () => {
   let component: ClaimDetails;
   let workflowApi: {
     recordClaimDecision: ReturnType<typeof vi.fn>;
-    getReimbursements: ReturnType<typeof vi.fn>;
+    getReimbursementByClaimId: ReturnType<typeof vi.fn>;
     createReimbursement: ReturnType<typeof vi.fn>;
   };
 
@@ -31,7 +31,9 @@ describe('ClaimDetails', () => {
             decidedAt: '2026-10-22T12:00:00',
           }),
       ),
-      getReimbursements: vi.fn(() => of([])),
+      getReimbursementByClaimId: vi.fn(() =>
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      ),
       createReimbursement: vi.fn((claimId: number) =>
         of({
           reimbursementId: 7010,
@@ -112,7 +114,8 @@ describe('ClaimDetails', () => {
     expect(component.claim?.approval?.decision).toBe('APPROVED');
     expect(component.claim?.history).toHaveLength(1);
     expect(component.actionMessage).toContain('approved');
-    expect(workflowApi.createReimbursement).toHaveBeenCalledWith(2001);
+    expect(workflowApi.getReimbursementByClaimId).toHaveBeenCalledWith(2001);
+    expect(workflowApi.createReimbursement).toHaveBeenCalledWith(2001, 101);
   });
 
   it('requires a rejection reason and a confirmation before rejecting', () => {

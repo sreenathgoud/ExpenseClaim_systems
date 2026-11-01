@@ -107,6 +107,8 @@
               <th scope="col">Total Amount</th>
               <th scope="col">Submission Date</th>
               <th scope="col">Current Status</th>
+              <th scope="col">Finance Status</th>
+              <th scope="col">Payment Status</th>
               <th scope="col">Action</th>
             </tr>
           </thead>
@@ -121,13 +123,15 @@
                 <td>
                   <span class="status-badge" [ngClass]="claim.status.toLowerCase()">{{ claim.status }}</span>
                 </td>
+                <td>{{ claim.reimbursement?.financeStatus ?? (claim.approval?.decision === 'APPROVED' ? 'PENDING' : '—') }}</td>
+                <td>{{ claim.reimbursement?.paymentStatus ?? '—' }}</td>
                 <td>
                   <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewDetails(claim)">View Details</button>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="empty-state">No claims match your search or filters.</td>
+                <td colspan="9" class="empty-state">No claims match your search or filters.</td>
               </tr>
             }
           </tbody>
@@ -210,6 +214,28 @@
           </div>
         } @else {
           <p class="muted">No manager decision or comments available yet.</p>
+        }
+
+        <h3>Reimbursement status</h3>
+        @if (claim.reimbursement; as reimbursement) {
+          <div class="approval-info">
+            <p><strong>Finance status:</strong> {{ reimbursement.financeStatus }}</p>
+            <p><strong>Approved amount:</strong>
+              {{ reimbursement.approvedAmount === null ? 'Not set' : (reimbursement.approvedAmount | currency:'INR':'symbol':'1.2-2') }}
+            </p>
+            <p><strong>Payment status:</strong> {{ reimbursement.paymentStatus }}</p>
+            @if (reimbursement.rejectionReason) {
+              <p><strong>Finance note:</strong> {{ reimbursement.rejectionReason }}</p>
+            }
+            @if (reimbursement.paidAt) {
+              <p><strong>Payment recorded:</strong> {{ reimbursement.paidAt | date:'medium' }}</p>
+            }
+            <p class="muted">Payment status reflects a finance-entered record; the application does not transfer funds.</p>
+          </div>
+        } @else if (claim.approval?.decision === 'APPROVED') {
+          <p class="muted">The claim was approved and is awaiting finance setup.</p>
+        } @else {
+          <p class="muted">No reimbursement has been created for this claim yet.</p>
         }
       </div>
     </section>

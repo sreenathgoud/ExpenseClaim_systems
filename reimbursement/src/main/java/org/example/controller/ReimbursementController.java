@@ -5,8 +5,13 @@ import lombok.RequiredArgsConstructor;
 import org.example.dto.ReimbursementRequestDTO;
 import org.example.dto.ReimbursementResponseDTO;
 import org.example.entity.Reimbursement;
+import org.example.service.ExpenseClaimClient;
 import org.example.service.ReimbursementService;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -18,10 +23,34 @@ import java.util.List;
 public class ReimbursementController {
 
     private final ReimbursementService reimbursementService;
+    private final ExpenseClaimClient expenseClaimClient;
 
     @PostMapping
     public ReimbursementResponseDTO createReimbursement(
-            @RequestBody ReimbursementRequestDTO request) {
+            @RequestBody ReimbursementRequestDTO request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request == null
+                || request.getClaimId() == null
+                || request.getClaimId() <= 0
+                || request.getEmployeeId() == null
+                || request.getEmployeeId() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Positive claim and employee IDs are required");
+        }
+        List<Long> managedEmployeeIds = managedEmployeeIds(jwt);
+        if (!managedEmployeeIds.contains(request.getEmployeeId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "The reimbursement employee must belong to your assigned department");
+        }
+        Long claimOwnerId = expenseClaimClient.getClaimOwnerEmployeeId(
+                request.getClaimId(), jwt.getTokenValue());
+        if (!claimOwnerId.equals(request.getEmployeeId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "The employee ID does not own the specified claim");
+        }
 
         Reimbursement reimbursement =
                 reimbursementService.createReimbursement(request);
@@ -54,16 +83,46 @@ public class ReimbursementController {
         return convertToDTO(reimbursement);
     }
 
+    @GetMapping("/claim/{claimId}")
+    public ReimbursementResponseDTO getReimbursementByClaimId(
+            @PathVariable Long claimId,
+            @AuthenticationPrincipal Jwt jwt) {
+        Reimbursement reimbursement = reimbursementService.getReimbursementByClaimId(claimId);
+        String role = jwt.getClaimAsString("role");
+        if ("EMPLOYEE".equals(role)) {
+            Long employeeId = employeeId(jwt);
+            if (reimbursement.getEmployeeId() == null) {
+                Long claimOwnerId = expenseClaimClient.getEmployeeClaimOwnerEmployeeId(
+                        claimId, jwt.getTokenValue());
+                if (!employeeId.equals(claimOwnerId)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Reimbursement not found");
+                }
+                reimbursement = reimbursementService.assignEmployeeOwnerIfMissing(
+                        reimbursement.getReimbursementId(), employeeId);
+            }
+            if (!employeeId.equals(reimbursement.getEmployeeId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Reimbursement not found");
+            }
+        }
+        if ("MANAGER".equals(role)
+                && !managedEmployeeIds(jwt).contains(reimbursement.getEmployeeId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reimbursement not found");
+        }
+        return convertToDTO(reimbursement);
+    }
+
     // Finance verification API
     @PutMapping("/{id}/verify")
     public ReimbursementResponseDTO verifyReimbursement(
             @PathVariable Long id,
-            @RequestParam Long verifiedBy,
-            @RequestParam BigDecimal approvedAmount) {
+            @RequestParam BigDecimal approvedAmount,
+            @AuthenticationPrincipal Jwt jwt) {
 
         Reimbursement reimbursement =
                 reimbursementService.verifyReimbursement(
-                        id, verifiedBy, approvedAmount);
+                        id, employeeId(jwt), approvedAmount);
 
         return convertToDTO(reimbursement);
     }
@@ -71,11 +130,49 @@ public class ReimbursementController {
     @PutMapping("/{id}/reject")
     public ReimbursementResponseDTO rejectReimbursement(
             @PathVariable Long id,
-            @RequestParam Long verifiedBy,
-            @RequestParam String reason) {
+            @RequestParam String reason,
+            @AuthenticationPrincipal Jwt jwt) {
         Reimbursement reimbursement =
-                reimbursementService.rejectReimbursement(id, verifiedBy, reason);
+                reimbursementService.rejectReimbursement(id, employeeId(jwt), reason);
         return convertToDTO(reimbursement);
+    }
+
+    private Long employeeId(Jwt jwt) {
+        Long employeeId = longClaim(jwt, "employeeId");
+        if (employeeId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "The authenticated account has no employee profile");
+        }
+        return employeeId;
+    }
+
+    private List<Long> managedEmployeeIds(Jwt jwt) {
+        if (!"MANAGER".equals(jwt.getClaimAsString("role"))
+                || longClaim(jwt, "managerDepartmentId") == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not assigned as a department manager");
+        }
+        Object claim = jwt.getClaims().get("managedEmployeeIds");
+        if (!(claim instanceof List<?> values)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Manager department claims are missing");
+        }
+        return values.stream()
+                .map(value -> value instanceof Number number
+                        ? number.longValue()
+                        : Long.parseLong(value.toString()))
+                .toList();
+    }
+
+    private Long longClaim(Jwt jwt, String claimName) {
+        Object value = jwt.getClaims().get(claimName);
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return value == null ? null : Long.valueOf(value.toString());
     }
 
     private ReimbursementResponseDTO convertToDTO(

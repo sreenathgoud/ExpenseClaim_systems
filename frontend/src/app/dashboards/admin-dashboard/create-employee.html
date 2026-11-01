@@ -30,7 +30,7 @@
     </header>
 
     <div class="sample-notice" role="note">
-      UserService creates accounts with the EMPLOYEE role and Active status. These are fixed by the backend.
+      Choose an employee, manager, or finance role. Accounts are created active; administrator access is not available here.
     </div>
 
     @if (feedbackMessage) {
@@ -67,7 +67,11 @@
 
           <div>
             <label for="role" class="form-label">Role <span class="required">*</span></label>
-            <input id="role" type="text" class="form-control" [value]="role" readonly>
+            <select id="role" name="role" class="form-select" [(ngModel)]="role" required>
+              <option value="EMPLOYEE">EMPLOYEE</option>
+              <option value="MANAGER">MANAGER</option>
+              <option value="FINANCE_EXECUTIVE">FINANCE_EXECUTIVE</option>
+            </select>
           </div>
 
           <div>
