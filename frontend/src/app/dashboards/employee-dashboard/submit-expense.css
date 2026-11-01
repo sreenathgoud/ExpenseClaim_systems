@@ -1,0 +1,294 @@
+:host {
+  display: block;
+}
+
+.expense-page {
+  display: flex;
+  min-height: 100vh;
+  background: #f4f6fa;
+}
+
+.sidebar {
+  width: 250px;
+  flex: 0 0 250px;
+  display: flex;
+  flex-direction: column;
+  padding: 25px 15px;
+  color: #fff;
+  background: #17365d;
+}
+
+.brand {
+  padding: 10px 15px 35px;
+}
+
+.brand h3 {
+  font-weight: bold;
+}
+
+.brand p {
+  margin-bottom: 0;
+  color: #bdcce0;
+  font-size: 13px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-item {
+  padding: 13px 15px;
+  border-radius: 6px;
+  color: #d9e2ef;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item.active {
+  color: #fff;
+  background: #2c527e;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 30px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.topbar h1 {
+  margin-bottom: 6px;
+  color: #17365d;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.topbar p,
+.section-help {
+  margin-bottom: 0;
+  color: #777;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #17365d;
+}
+
+.form-card {
+  margin-bottom: 20px;
+  padding: 25px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+}
+
+.form-card > h2,
+.items-heading h2 {
+  margin-bottom: 18px;
+  color: #17365d;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.items-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin: 25px 0 15px;
+}
+
+.items-heading h2 {
+  margin-bottom: 4px;
+}
+
+.items-heading p {
+  margin-bottom: 0;
+  color: #777;
+  font-size: 14px;
+}
+
+.required {
+  color: #b02a37;
+}
+
+.item-card {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 20px;
+  border: 1px solid #dfe5ec;
+  border-radius: 8px;
+}
+
+.item-card legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0 8px;
+  color: #17365d;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.item-description {
+  grid-column: 1 / -1;
+}
+
+.field-error {
+  margin-top: 5px;
+  color: #b02a37;
+  font-size: 13px;
+}
+
+.item-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #dfe5ec;
+  color: #17365d;
+  font-size: 18px;
+}
+
+.total-row strong {
+  font-size: 22px;
+}
+
+.section-help {
+  margin: -10px 0 16px;
+  font-size: 14px;
+}
+
+.receipt-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0f3;
+  overflow-wrap: anywhere;
+}
+
+.form-message {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  color: #17365d;
+  background: #e8eef5;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.submit-btn {
+  border-color: #17365d;
+  color: #fff;
+  background: #17365d;
+}
+
+.submit-btn:hover {
+  border-color: #24558b;
+  color: #fff;
+  background: #24558b;
+}
+
+@media (max-width: 760px) {
+  .expense-page {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    flex-basis: auto;
+    padding: 12px;
+  }
+
+  .brand {
+    padding: 8px 12px 14px;
+  }
+
+  .menu {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .menu-item {
+    padding: 10px;
+  }
+
+  .sidebar-bottom {
+    margin-top: 8px;
+  }
+
+  .main-content {
+    padding: 20px 14px;
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar,
+  .items-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .item-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .item-description {
+    grid-column: auto;
+  }
+
+  .form-card {
+    padding: 18px;
+  }
+}

@@ -1,0 +1,150 @@
+<div class="profile-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Employee Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Employee navigation">
+      <a class="menu-item" routerLink="/employee-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/submit-expense">Submit Expense</a>
+      <a class="menu-item" routerLink="/my-claims">My Claims</a>
+      <a class="menu-item active" routerLink="/employee-profile">My Profile</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <a class="menu-item">Logout</a>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Employee Profile</h1>
+        <p>View your account and employment information.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">{{ initials }}</div>
+        <span>{{ profile.fullName }}</span>
+      </div>
+    </header>
+
+    @if (sampleData) {
+      <div class="sample-notice" role="note">
+        Sample profile data is shown for preview. Your account is not connected to the User Service yet.
+      </div>
+    }
+
+    @if (saveMessage) {
+      <div class="save-message" role="status">{{ saveMessage }}</div>
+    }
+
+    <form #profileForm="ngForm" (ngSubmit)="saveChanges(profileForm)" novalidate>
+      <section class="profile-card profile-heading">
+        <div class="profile-avatar" aria-hidden="true">{{ initials }}</div>
+        <div class="profile-heading-text">
+          <h2>{{ profile.fullName }}</h2>
+          <p>{{ profile.role }} <span aria-hidden="true">·</span> {{ profile.department }}</p>
+        </div>
+        @if (!isEditing) {
+          <button type="button" class="btn edit-button" (click)="startEditing()">Edit Profile</button>
+        }
+      </section>
+
+      <section class="profile-card">
+        <h2>Personal Information</h2>
+        <div class="information-grid">
+          <div class="information-field">
+            <label for="fullName" class="form-label">Full Name</label>
+            @if (isEditing) {
+              <input
+                id="fullName"
+                name="fullName"
+                type="text"
+                class="form-control"
+                [(ngModel)]="profile.fullName"
+                #fullNameInput="ngModel"
+                required
+                maxlength="150"
+              >
+              @if (fullNameInput.invalid && (fullNameInput.touched || profileForm.submitted)) {
+                <div class="field-error">Full name is required.</div>
+              }
+            } @else {
+              <p class="field-value">{{ profile.fullName }}</p>
+            }
+          </div>
+
+          <div class="information-field">
+            <label for="email" class="form-label">Email Address</label>
+            @if (isEditing) {
+              <input
+                id="email"
+                name="email"
+                type="email"
+                class="form-control"
+                [(ngModel)]="profile.email"
+                #emailInput="ngModel"
+                required
+                email
+                maxlength="254"
+              >
+              @if (emailInput.invalid && (emailInput.touched || profileForm.submitted)) {
+                <div class="field-error">Enter a valid email address.</div>
+              }
+            } @else {
+              <p class="field-value">{{ profile.email }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-card">
+        <h2>Employment Information</h2>
+        <div class="information-grid">
+          <div class="information-field">
+            <span class="form-label">Employee ID</span>
+            <p class="field-value">{{ profile.employeeId }}</p>
+          </div>
+          <div class="information-field">
+            <span class="form-label">Department</span>
+            <p class="field-value">{{ profile.department }}</p>
+          </div>
+          <div class="information-field">
+            <span class="form-label">Role</span>
+            <p class="field-value">{{ profile.role }}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-card">
+        <h2>Account Information</h2>
+        <div class="information-grid">
+          <div class="information-field">
+            <span class="form-label">Username</span>
+            <p class="field-value">{{ profile.username }}</p>
+          </div>
+          <div class="information-field">
+            <span class="form-label">Account Status</span>
+            <p class="field-value">
+              <span class="account-status" [class.inactive]="!profile.isActive">
+                {{ profile.isActive ? 'Active' : 'Inactive' }}
+              </span>
+            </p>
+          </div>
+          <div class="information-field">
+            <span class="form-label">Account Created Date</span>
+            <p class="field-value">{{ profile.createdAt | date:'mediumDate' }}</p>
+          </div>
+        </div>
+      </section>
+
+      @if (isEditing) {
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelEditing()">Cancel</button>
+          <button type="submit" class="btn save-button">Save Changes</button>
+        </div>
+      }
+    </form>
+  </main>
+</div>

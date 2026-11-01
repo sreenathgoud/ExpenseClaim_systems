@@ -1,0 +1,215 @@
+<div class="details-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Manager Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Manager navigation">
+      <a class="menu-item" routerLink="/manager-dashboard">Dashboard</a>
+      <a class="menu-item active" routerLink="/manager/pending-claims">Pending Claims</a>
+      <a class="menu-item" routerLink="/manager/approval-history">Approval History</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <span class="menu-item unavailable" aria-disabled="true">Logout</span>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Claim Details</h1>
+        <p>Review the employee's expense claim before making an approval decision.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">M</div>
+        <span>Manager</span>
+      </div>
+    </header>
+
+    @if (sampleData) {
+      <div class="sample-notice" role="note">
+        This is sample claim data. Decisions update this page's preview only; no backend request is made.
+      </div>
+    }
+
+    @if (claim; as currentClaim) {
+      @if (actionMessage) {
+        <div class="success-message" role="status">{{ actionMessage }}</div>
+      }
+
+      <section class="content-card">
+        <div class="section-heading">
+          <div>
+            <h2>Claim Information</h2>
+            <p>Claim #{{ currentClaim.claimId }}</p>
+          </div>
+          <span class="status-badge" [ngClass]="currentClaim.status.toLowerCase()">{{ currentClaim.status }}</span>
+        </div>
+
+        <dl class="claim-info">
+          <div><dt>Employee Name</dt><dd>{{ currentClaim.employeeName }}</dd></div>
+          <div><dt>Employee ID</dt><dd>{{ currentClaim.employeeId }}</dd></div>
+          <div><dt>Claim Description</dt><dd>{{ currentClaim.claimDescription }}</dd></div>
+          <div><dt>Claim Date</dt><dd>{{ currentClaim.claimDate | date:'mediumDate' }}</dd></div>
+          <div><dt>Total Claim Amount</dt><dd>{{ currentClaim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</dd></div>
+          <div><dt>Submission Date</dt><dd>{{ currentClaim.submittedAt | date:'medium' }}</dd></div>
+          <div><dt>Current Status</dt><dd>{{ currentClaim.status }}</dd></div>
+        </dl>
+      </section>
+
+      <section class="content-card">
+        <div class="section-heading">
+          <div>
+            <h2>Expense Items</h2>
+            <p>Itemized expenses included in this claim.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th scope="col">Item ID</th>
+                <th scope="col">Expense Category</th>
+                <th scope="col">Description</th>
+                <th scope="col">Expense Date</th>
+                <th scope="col">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of currentClaim.items; track item.itemId) {
+                <tr>
+                  <td>{{ item.itemId }}</td>
+                  <td>{{ item.categoryName }}</td>
+                  <td>{{ item.description }}</td>
+                  <td>{{ item.expenseDate | date:'mediumDate' }}</td>
+                  <td>{{ item.amount | currency:'INR':'symbol':'1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="content-card">
+        <div class="section-heading">
+          <div>
+            <h2>Receipt Attachments</h2>
+            <p>Sample receipt placeholders; actual files are not connected.</p>
+          </div>
+        </div>
+        @if (currentClaim.receipts.length > 0) {
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">Receipt ID</th>
+                  <th scope="col">File Name</th>
+                  <th scope="col">Uploaded Date</th>
+                  <th scope="col">View Receipt</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (receipt of currentClaim.receipts; track receipt.receiptId) {
+                  <tr>
+                    <td>{{ receipt.receiptId }}</td>
+                    <td>{{ receipt.fileName }}</td>
+                    <td>{{ receipt.uploadedAt | date:'medium' }}</td>
+                    <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="viewReceipt(receipt)">View Receipt</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted">No receipt placeholders are available for this sample claim.</p>
+        }
+      </section>
+
+      @if (currentClaim.approval; as approval) {
+        <section class="content-card decision-record">
+          <h2>Sample Approval Decision</h2>
+          <dl class="claim-info">
+            <div><dt>Approval ID</dt><dd>{{ approval.approvalId }}</dd></div>
+            <div><dt>Manager ID</dt><dd>{{ approval.managerId }}</dd></div>
+            <div><dt>Decision</dt><dd>{{ approval.decision }}</dd></div>
+            <div><dt>Comments</dt><dd>{{ approval.comments || '—' }}</dd></div>
+            <div><dt>Decision Date</dt><dd>{{ approval.decidedAt | date:'medium' }}</dd></div>
+          </dl>
+          @for (entry of currentClaim.history; track entry.historyId) {
+            <p class="history-entry">
+              Sample approval history #{{ entry.historyId }}: {{ entry.decision }}
+              @if (entry.comments) { — {{ entry.comments }} }
+              ({{ entry.actionAt | date:'medium' }})
+            </p>
+          }
+        </section>
+      }
+
+      <section class="content-card decision-card">
+        <h2>Approval Decision</h2>
+        @if (currentClaim.status === 'PENDING') {
+          <p class="decision-help">Choose whether to approve or reject this claim.</p>
+          <div class="decision-buttons">
+            <button type="button" class="btn approve-button" (click)="approveClaim()">Approve Claim</button>
+            <button type="button" class="btn btn-outline-danger" (click)="rejectClaim()">Reject Claim</button>
+          </div>
+          <div class="rejection-field">
+            <label for="rejectionReason" class="form-label">Rejection Reason <span class="required">*</span></label>
+            <textarea
+              id="rejectionReason"
+              name="rejectionReason"
+              class="form-control"
+              rows="3"
+              placeholder="Required when rejecting a claim"
+              [(ngModel)]="rejectionReason"
+              (input)="rejectionError = ''"
+            ></textarea>
+            @if (rejectionError) {
+              <div class="field-error" role="alert">{{ rejectionError }}</div>
+            }
+          </div>
+        } @else {
+          <p class="muted">This sample claim has already been {{ currentClaim.status.toLowerCase() }}.</p>
+        }
+      </section>
+    } @else {
+      <section class="content-card not-found">
+        <h2>Sample Claim Not Found</h2>
+        <p>No sample claim matches the requested ID.</p>
+        <a class="btn btn-outline-primary" routerLink="/manager/pending-claims">Back to Pending Claims</a>
+      </section>
+    }
+
+    <div class="page-actions">
+      <a class="btn btn-outline-secondary" routerLink="/manager/pending-claims">Back to Pending Claims</a>
+    </div>
+  </main>
+</div>
+
+@if (selectedReceipt; as receipt) {
+  <div class="receipt-backdrop" (click)="closeReceiptPreview()">
+    <section
+      class="receipt-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="receiptPreviewTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="receipt-header">
+        <div>
+          <h2 id="receiptPreviewTitle">Receipt Preview</h2>
+          <p>{{ receipt.fileName }}</p>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close receipt preview" (click)="closeReceiptPreview()"></button>
+      </header>
+      <div class="receipt-placeholder">
+        <p>This is a sample receipt placeholder. No actual file or file path is available to preview.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-outline-secondary" (click)="closeReceiptPreview()">Close</button>
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,159 @@
+<div class="pending-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Manager Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Manager navigation">
+      <a class="menu-item" routerLink="/manager-dashboard">Dashboard</a>
+      <a class="menu-item active" routerLink="/manager/pending-claims">Pending Claims</a>
+      <a class="menu-item" routerLink="/manager/approval-history">Approval History</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <span class="menu-item unavailable" aria-disabled="true">Logout</span>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Pending Claims</h1>
+        <p>Review expense claims submitted by employees that are waiting for manager approval.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">M</div>
+        <span>Manager</span>
+      </div>
+    </header>
+
+    @if (sampleData) {
+      <div class="sample-notice" role="note">
+        Sample claims are shown for preview. Live claim and approval data are not connected.
+      </div>
+    }
+
+    <section class="summary-cards" aria-label="Pending claims summary">
+      <article class="summary-card pending-card">
+        <h2>Total Pending Claims</h2>
+        <p>{{ claims.length }}</p>
+      </article>
+      <article class="summary-card amount-card">
+        <h2>Total Amount Pending</h2>
+        <p>{{ totalAmountPending | currency:'INR':'symbol':'1.2-2' }}</p>
+      </article>
+      <article class="summary-card today-card">
+        <h2>Claims Submitted Today</h2>
+        <p>{{ claimsSubmittedToday }}</p>
+      </article>
+    </section>
+
+    <section class="claims-card">
+      <div class="section-heading">
+        <div>
+          <h2>Claims Waiting for Review</h2>
+          <p>Search and filter pending claims before opening a claim preview.</p>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="claimSearch" class="form-label">Search claims</label>
+          <input
+            id="claimSearch"
+            name="claimSearch"
+            type="search"
+            class="form-control"
+            placeholder="Claim ID, employee, or description"
+            [(ngModel)]="searchText"
+          >
+        </div>
+        <div>
+          <label for="claimDateFilter" class="form-label">Filter by Claim Date</label>
+          <input
+            id="claimDateFilter"
+            name="claimDateFilter"
+            type="date"
+            class="form-control"
+            [(ngModel)]="claimDateFilter"
+          >
+        </div>
+        <div>
+          <label for="minimumAmount" class="form-label">Minimum Amount</label>
+          <input
+            id="minimumAmount"
+            name="minimumAmount"
+            type="number"
+            class="form-control"
+            min="0"
+            step="0.01"
+            placeholder="Any"
+            [(ngModel)]="minimumAmount"
+          >
+        </div>
+        <div>
+          <label for="maximumAmount" class="form-label">Maximum Amount</label>
+          <input
+            id="maximumAmount"
+            name="maximumAmount"
+            type="number"
+            class="form-control"
+            min="0"
+            step="0.01"
+            placeholder="Any"
+            [(ngModel)]="maximumAmount"
+          >
+        </div>
+        <div class="clear-filter-wrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="clearFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Claim ID</th>
+              <th scope="col">Employee Name</th>
+              <th scope="col">Claim Description</th>
+              <th scope="col">Claim Date</th>
+              <th scope="col">Claim Amount</th>
+              <th scope="col">Submitted Date</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (claim of filteredClaims; track claim.claimId) {
+              <tr>
+                <td>#{{ claim.claimId }}</td>
+                <td>{{ claim.employeeName }}</td>
+                <td>{{ claim.claimDescription }}</td>
+                <td>{{ claim.claimDate | date:'mediumDate' }}</td>
+                <td>{{ claim.claimAmount | currency:'INR':'symbol':'1.2-2' }}</td>
+                <td>{{ claim.submittedAt | date:'mediumDate' }}</td>
+                <td><span class="status-badge">PENDING</span></td>
+                <td>
+                  <a class="btn btn-sm btn-outline-primary" [routerLink]="['/manager/claim-details', claim.claimId]">
+                    View Claim Details
+                  </a>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-state">
+                  @if (claims.length === 0) {
+                    There are no pending claims.
+                  } @else {
+                    No pending claims match your search or filters.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>

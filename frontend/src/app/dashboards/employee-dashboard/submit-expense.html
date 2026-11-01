@@ -1,0 +1,195 @@
+<div class="expense-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Employee Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Employee navigation">
+      <a class="menu-item" routerLink="/employee-dashboard">Dashboard</a>
+      <a class="menu-item active" routerLink="/submit-expense">Submit Expense</a>
+      <a class="menu-item" routerLink="/my-claims">My Claims</a>
+      <a class="menu-item" routerLink="/employee-profile">My Profile</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <a class="menu-item">Logout</a>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Submit Expense</h1>
+        <p>Add one or more expense items to your claim.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">E</div>
+        <span>Employee</span>
+      </div>
+    </header>
+
+    <form #claimForm="ngForm" (ngSubmit)="submitClaim(claimForm)" novalidate>
+      <section class="form-card">
+        <h2>Claim details</h2>
+        <div class="mb-4">
+          <label for="claimDescription" class="form-label">Overall Claim Description <span class="required">*</span></label>
+          <textarea
+            id="claimDescription"
+            name="claimDescription"
+            class="form-control"
+            rows="3"
+            placeholder="Briefly describe the purpose of this claim"
+            [(ngModel)]="claimDescription"
+            #claimDescriptionInput="ngModel"
+            required
+            maxlength="500"
+          ></textarea>
+          @if (claimDescriptionInput.invalid && (claimDescriptionInput.touched || claimForm.submitted)) {
+            <div class="field-error">Enter a description for this claim.</div>
+          }
+        </div>
+
+        <div class="items-heading">
+          <div>
+            <h2>Expense items</h2>
+            <p>Enter the category ID assigned by your Expense Service.</p>
+          </div>
+          <button type="button" class="btn btn-outline-primary" (click)="addExpenseItem()">Add Expense Item</button>
+        </div>
+
+        @for (item of expenseItems; track $index) {
+          <fieldset class="item-card">
+            <legend>Expense item {{ $index + 1 }}</legend>
+            <div class="item-grid">
+              <div>
+                <label for="category-{{ $index }}" class="form-label">Expense Category ID <span class="required">*</span></label>
+                <input
+                  id="category-{{ $index }}"
+                  name="categoryId-{{ $index }}"
+                  type="number"
+                  class="form-control"
+                  placeholder="For example, 1"
+                  [(ngModel)]="item.categoryId"
+                  #categoryInput="ngModel"
+                  min="1"
+                  step="1"
+                  required
+                >
+                @if (categoryInput.invalid && (categoryInput.touched || claimForm.submitted)) {
+                  <div class="field-error">Enter a valid category ID (a positive whole number).</div>
+                }
+              </div>
+
+              <div>
+                <label for="expenseDate-{{ $index }}" class="form-label">Expense Date <span class="required">*</span></label>
+                <input
+                  id="expenseDate-{{ $index }}"
+                  name="expenseDate-{{ $index }}"
+                  type="date"
+                  class="form-control"
+                  [(ngModel)]="item.expenseDate"
+                  #dateInput="ngModel"
+                  required
+                >
+                @if (dateInput.invalid && (dateInput.touched || claimForm.submitted)) {
+                  <div class="field-error">Select the date of this expense.</div>
+                }
+              </div>
+
+              <div class="item-description">
+                <label for="itemDescription-{{ $index }}" class="form-label">Individual Expense Description <span class="required">*</span></label>
+                <input
+                  id="itemDescription-{{ $index }}"
+                  name="itemDescription-{{ $index }}"
+                  type="text"
+                  class="form-control"
+                  placeholder="What was this expense for?"
+                  [(ngModel)]="item.description"
+                  #descriptionInput="ngModel"
+                  required
+                  maxlength="255"
+                >
+                @if (descriptionInput.invalid && (descriptionInput.touched || claimForm.submitted)) {
+                  <div class="field-error">Enter a description for this expense item.</div>
+                }
+              </div>
+
+              <div>
+                <label for="amount-{{ $index }}" class="form-label">Expense Amount <span class="required">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input
+                    id="amount-{{ $index }}"
+                    name="amount-{{ $index }}"
+                    type="number"
+                    class="form-control"
+                    placeholder="0.00"
+                    [(ngModel)]="item.amount"
+                    #amountInput="ngModel"
+                    min="0.01"
+                    step="0.01"
+                    required
+                  >
+                </div>
+                @if (amountInput.invalid && (amountInput.touched || claimForm.submitted)) {
+                  <div class="field-error">Enter an amount greater than zero.</div>
+                }
+              </div>
+            </div>
+
+            <div class="item-actions">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                (click)="removeExpenseItem($index)"
+                [disabled]="expenseItems.length === 1"
+              >Remove Expense Item</button>
+            </div>
+          </fieldset>
+        }
+
+        <div class="total-row">
+          <span>Total claim amount</span>
+          <strong>₹{{ totalAmount | number:'1.2-2' }}</strong>
+        </div>
+      </section>
+
+      <section class="form-card">
+        <h2>Receipts</h2>
+        <p class="section-help">Optional. Attach PDF, JPG, or PNG receipts for this claim.</p>
+        <label for="receipts" class="form-label">Receipt Upload</label>
+        <input
+          id="receipts"
+          type="file"
+          class="form-control"
+          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+          multiple
+          (change)="addReceipts($event)"
+        >
+        @if (receiptError) {
+          <div class="field-error" role="alert">{{ receiptError }}</div>
+        }
+        @if (receipts.length > 0) {
+          <ul class="receipt-list">
+            @for (receipt of receipts; track $index) {
+              <li>
+                <span>{{ receipt.name }}</span>
+                <button type="button" class="btn btn-sm btn-link text-danger" (click)="removeReceipt($index)">Remove</button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      @if (submissionMessage) {
+        <div class="form-message" role="status">{{ submissionMessage }}</div>
+      }
+
+      <div class="form-actions">
+        <a class="btn btn-outline-secondary" routerLink="/employee-dashboard">Cancel</a>
+        <button type="submit" class="btn submit-btn">Submit Claim</button>
+      </div>
+    </form>
+  </main>
+</div>

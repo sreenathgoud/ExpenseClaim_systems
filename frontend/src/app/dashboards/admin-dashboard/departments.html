@@ -1,0 +1,185 @@
+<div class="departments-page">
+  <aside class="sidebar">
+    <div class="brand">
+      <h3>ExpenseFlow</h3>
+      <p>Administrator Portal</p>
+    </div>
+
+    <nav class="menu" aria-label="Administrator navigation">
+      <a class="menu-item" routerLink="/admin-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/admin/manage-employees">Manage Employees</a>
+      <a class="menu-item" routerLink="/admin/create-employee">Create Employee</a>
+      <a class="menu-item active" routerLink="/admin/departments">Departments</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <span class="menu-item unavailable" aria-disabled="true">Logout</span>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Departments</h1>
+        <p>View departments and their assigned managers.</p>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">A</div>
+        <span>Administrator</span>
+      </div>
+    </header>
+
+    @if (sampleData) {
+      <div class="sample-notice" role="note">
+        Sample data is shown for preview. Live department and employee data is not connected.
+      </div>
+    }
+
+    <section class="summary-cards" aria-label="Department summary">
+      <article class="summary-card">
+        <h2>Total Departments</h2>
+        <p>{{ departments.length }}</p>
+      </article>
+      <article class="summary-card employees-summary">
+        <h2>Total Employees</h2>
+        <p>{{ totalEmployees }}</p>
+      </article>
+      <article class="summary-card managers-summary">
+        <h2>Departments with Assigned Managers</h2>
+        <p>{{ departmentsWithManagers }}</p>
+      </article>
+    </section>
+
+    <section class="departments-card">
+      <div class="section-heading">
+        <div>
+          <h2>Department Directory</h2>
+          <p>Manager names are matched using department manager IDs and employee IDs.</p>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="departmentSearch" class="form-label">Search departments</label>
+          <input
+            id="departmentSearch"
+            name="departmentSearch"
+            type="search"
+            class="form-control"
+            placeholder="Department ID or name"
+            [(ngModel)]="searchText"
+          >
+        </div>
+        <div>
+          <label for="managerFilter" class="form-label">Filter by Manager</label>
+          <select id="managerFilter" name="managerFilter" class="form-select" [(ngModel)]="managerFilter">
+            <option value="">All departments</option>
+            <option value="assigned">Manager assigned</option>
+            <option value="unassigned">No manager assigned</option>
+          </select>
+        </div>
+        <div class="clear-filter-wrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="clearFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Department ID</th>
+              <th scope="col">Department Name</th>
+              <th scope="col">Manager Name</th>
+              <th scope="col">Manager Employee ID</th>
+              <th scope="col">Number of Employees</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (department of filteredDepartments; track department.departmentId) {
+              <tr>
+                <td>{{ department.departmentId }}</td>
+                <td>{{ department.departmentName }}</td>
+                <td>{{ managerFor(department)?.fullName ?? 'Not assigned' }}</td>
+                <td>{{ department.managerId ?? '—' }}</td>
+                <td>{{ employeesInDepartment(department.departmentId).length }}</td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="viewDepartment(department)">
+                    View Details
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-state">No departments match your search or filters.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+@if (selectedDepartment; as department) {
+  <div class="details-backdrop" (click)="closeDetails()">
+    <section
+      class="details-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="departmentDetailsTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="details-header">
+        <div>
+          <h2 id="departmentDetailsTitle">{{ department.departmentName }}</h2>
+          <p>Department ID {{ department.departmentId }}</p>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close details" (click)="closeDetails()"></button>
+      </header>
+
+      <div class="details-content">
+        <section class="manager-details">
+          <h3>Assigned Manager</h3>
+          @if (managerFor(department); as manager) {
+            <p><strong>{{ manager.fullName }}</strong> · Employee ID {{ manager.employeeId }}</p>
+          } @else {
+            <p class="muted">No manager is assigned to this department.</p>
+          }
+        </section>
+
+        <h3>Employees in this Department ({{ employeesInDepartment(department.departmentId).length }})</h3>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle">
+            <thead>
+              <tr>
+                <th scope="col">Employee ID</th>
+                <th scope="col">Full Name</th>
+                <th scope="col">Username</th>
+                <th scope="col">Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (employee of employeesInDepartment(department.departmentId); track employee.employeeId) {
+                <tr>
+                  <td>{{ employee.employeeId }}</td>
+                  <td>{{ employee.fullName }}</td>
+                  <td>{{ employee.username }}</td>
+                  <td>{{ employee.role }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-state">No employees are assigned to this department.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="closeDetails()">Close</button>
+        </div>
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,121 @@
+/* You can add global styles to this file, and also import other style files */
+@import "bootstrap/dist/css/bootstrap.min.css";
+
+@import "bootstrap/dist/css/bootstrap.min.css";
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+}
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #eef2f7;
+  padding: 30px;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 1000px;
+  min-height: 560px;
+  display: flex;
+  background: white;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.1);
+}
+
+.login-left {
+  width: 50%;
+  background: #17365d;
+  color: white;
+  padding: 55px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.brand h1 {
+  font-size: 32px;
+  font-weight: bold;
+}
+
+.brand p {
+  color: #cbd8e8;
+}
+
+.welcome-content h2 {
+  font-size: 32px;
+  margin-bottom: 20px;
+}
+
+.welcome-content p {
+  color: #d7e2ef;
+  line-height: 1.8;
+}
+
+.login-footer {
+  font-size: 12px;
+  color: #cbd8e8;
+}
+
+.login-right {
+  width: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+}
+
+.login-form {
+  width: 100%;
+  max-width: 350px;
+}
+
+.login-form h2 {
+  font-weight: bold;
+  color: #17365d;
+}
+
+.subtitle {
+  color: #777;
+  margin-bottom: 30px;
+}
+
+.form-control {
+  padding: 12px;
+}
+
+.login-btn {
+  background: #17365d;
+  color: white;
+  padding: 12px;
+  margin-top: 15px;
+}
+
+.login-btn:hover {
+  background: #24558b;
+  color: white;
+}
+
+@media (max-width: 768px) {
+  .login-container {
+    flex-direction: column;
+  }
+
+  .login-left,
+  .login-right {
+    width: 100%;
+  }
+
+  .login-left {
+    min-height: 280px;
+  }
+}
