@@ -106,7 +106,7 @@ class ReimbursementServiceTest {
     void verifyReimbursementSuccessfully() {
         Reimbursement reimbursement = new Reimbursement();
 
-        when(reimbursementRepository.findById(1L))
+        when(reimbursementRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(reimbursement));
 
         when(reimbursementRepository.save(any(Reimbursement.class)))
@@ -125,7 +125,7 @@ class ReimbursementServiceTest {
     void rejectReimbursementSuccessfully() {
         Reimbursement reimbursement = new Reimbursement();
 
-        when(reimbursementRepository.findById(1L))
+        when(reimbursementRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(reimbursement));
 
         when(reimbursementRepository.save(any(Reimbursement.class)))
@@ -141,6 +141,125 @@ class ReimbursementServiceTest {
     }
 
     @Test
+    void rejectReimbursementWithNullReasonDoesNotModifyOrSave() {
+        assertInvalidRejectionReasonDoesNotModifyOrSave(null);
+    }
+
+    @Test
+    void rejectReimbursementWithEmptyReasonDoesNotModifyOrSave() {
+        assertInvalidRejectionReasonDoesNotModifyOrSave("");
+    }
+
+    @Test
+    void rejectReimbursementWithWhitespaceReasonDoesNotModifyOrSave() {
+        assertInvalidRejectionReasonDoesNotModifyOrSave(" \t \n ");
+    }
+
+    private void assertInvalidRejectionReasonDoesNotModifyOrSave(String reason) {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(1L);
+        reimbursement.setFinanceStatus(FinanceStatus.PENDING);
+        reimbursement.setVerifiedBy(123L);
+        reimbursement.setApprovedAmount(new BigDecimal("125.00"));
+        reimbursement.setRejectionReason("Existing value");
+
+        when(reimbursementRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> reimbursementService.rejectReimbursement(1L, reason));
+
+        assertEquals(FinanceStatus.PENDING, reimbursement.getFinanceStatus());
+        assertEquals(123L, reimbursement.getVerifiedBy());
+        assertEquals(new BigDecimal("125.00"), reimbursement.getApprovedAmount());
+        assertEquals("Existing value", reimbursement.getRejectionReason());
+        verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
+    void verifyAlreadyVerifiedReimbursementIsRejectedWithoutSaving() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(1L);
+        reimbursement.setFinanceStatus(FinanceStatus.VERIFIED);
+        reimbursement.setVerifiedBy(200L);
+        reimbursement.setApprovedAmount(new BigDecimal("450.00"));
+
+        when(reimbursementRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertThrows(IllegalStateException.class,
+                () -> reimbursementService.verifyReimbursement(
+                        1L, 300L, new BigDecimal("500.00")));
+
+        assertEquals(FinanceStatus.VERIFIED, reimbursement.getFinanceStatus());
+        assertEquals(200L, reimbursement.getVerifiedBy());
+        assertEquals(new BigDecimal("450.00"), reimbursement.getApprovedAmount());
+        verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectAlreadyVerifiedReimbursementIsRejectedWithoutSaving() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(1L);
+        reimbursement.setFinanceStatus(FinanceStatus.VERIFIED);
+        reimbursement.setVerifiedBy(200L);
+        reimbursement.setApprovedAmount(new BigDecimal("450.00"));
+
+        when(reimbursementRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertThrows(IllegalStateException.class,
+                () -> reimbursementService.rejectReimbursement(1L, "Duplicate decision"));
+
+        assertEquals(FinanceStatus.VERIFIED, reimbursement.getFinanceStatus());
+        assertEquals(200L, reimbursement.getVerifiedBy());
+        assertEquals(new BigDecimal("450.00"), reimbursement.getApprovedAmount());
+        assertNull(reimbursement.getRejectionReason());
+        verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
+    void verifyAlreadyRejectedReimbursementIsRejectedWithoutSaving() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(1L);
+        reimbursement.setFinanceStatus(FinanceStatus.REJECTED);
+        reimbursement.setRejectionReason("Original rejection");
+
+        when(reimbursementRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertThrows(IllegalStateException.class,
+                () -> reimbursementService.verifyReimbursement(
+                        1L, 300L, new BigDecimal("500.00")));
+
+        assertEquals(FinanceStatus.REJECTED, reimbursement.getFinanceStatus());
+        assertEquals("Original rejection", reimbursement.getRejectionReason());
+        assertNull(reimbursement.getVerifiedBy());
+        assertNull(reimbursement.getApprovedAmount());
+        verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectAlreadyRejectedReimbursementIsRejectedWithoutSaving() {
+        Reimbursement reimbursement = new Reimbursement();
+        reimbursement.setReimbursementId(1L);
+        reimbursement.setFinanceStatus(FinanceStatus.REJECTED);
+        reimbursement.setRejectionReason("Original rejection");
+
+        when(reimbursementRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(reimbursement));
+
+        assertThrows(IllegalStateException.class,
+                () -> reimbursementService.rejectReimbursement(1L, "New rejection"));
+
+        assertEquals(FinanceStatus.REJECTED, reimbursement.getFinanceStatus());
+        assertEquals("Original rejection", reimbursement.getRejectionReason());
+        assertNull(reimbursement.getVerifiedBy());
+        assertNull(reimbursement.getApprovedAmount());
+        verify(reimbursementRepository, never()).save(any());
+    }
+
+    @Test
     void deleteReimbursementSuccessfully() {
         Reimbursement reimbursement = new Reimbursement();
 
@@ -152,4 +271,3 @@ class ReimbursementServiceTest {
         verify(reimbursementRepository).delete(reimbursement);
     }
 }
-

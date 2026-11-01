@@ -27,6 +27,21 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
     }
 
+    @ExceptionHandler(FinanceDecisionConflictException.class)
+    public ResponseEntity<ErrorResponse> handleFinanceDecisionConflict(
+            FinanceDecisionConflictException exception,
+            HttpServletRequest request) {
+
+        ErrorResponse error = new ErrorResponse(
+                409,
+                "Conflict",
+                exception.getMessage(),
+                request.getRequestURI()
+        );
+
+        return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(
             IllegalArgumentException exception,
@@ -87,4 +102,3 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }
-

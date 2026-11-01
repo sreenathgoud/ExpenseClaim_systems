@@ -2,22 +2,23 @@
 package org.example.service;
 
 import lombok.RequiredArgsConstructor;
-import org.example.entity.Reimbursement;
+import org.example.dto.ReimbursementRequestDTO;
+import org.example.exception.FinanceDecisionConflictException;
+import org.example.exception.ResourceNotFoundException;
 import org.example.entity.FinanceStatus;
+import org.example.entity.Reimbursement;
 import org.example.repository.ReimbursementRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import org.example.dto.ReimbursementRequestDTO;
-import org.example.dto.ReimbursementRequestDTO;
-import org.example.exception.ResourceNotFoundException;
+
 @Service
 @RequiredArgsConstructor
 public class ReimbursementService {
 
     private final ReimbursementRepository reimbursementRepository;
-
 
     public Reimbursement createReimbursement(ReimbursementRequestDTO request) {
         if (request == null || request.getClaimId() == null) {
@@ -47,10 +48,16 @@ public class ReimbursementService {
                         ));
     }
 
+    @Transactional
     public Reimbursement verifyReimbursement(
             Long id, Long verifiedBy, BigDecimal approvedAmount) {
 
-        Reimbursement reimbursement = getReimbursementById(id);
+        Reimbursement reimbursement = reimbursementRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Reimbursement not found with ID: " + id));
+        requirePendingDecision(reimbursement);
 
         reimbursement.setVerifiedBy(verifiedBy);
         reimbursement.setApprovedAmount(approvedAmount);
@@ -59,13 +66,32 @@ public class ReimbursementService {
         return reimbursementRepository.save(reimbursement);
     }
 
+    @Transactional
     public Reimbursement rejectReimbursement(Long id, String reason) {
-        Reimbursement reimbursement = getReimbursementById(id);
+        Reimbursement reimbursement = reimbursementRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Reimbursement not found with ID: " + id));
+        requirePendingDecision(reimbursement);
+
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Rejection reason is required and must not be blank");
+        }
 
         reimbursement.setFinanceStatus(FinanceStatus.REJECTED);
-        reimbursement.setRejectionReason(reason);
+        reimbursement.setRejectionReason(reason.trim());
 
         return reimbursementRepository.save(reimbursement);
+    }
+
+    private void requirePendingDecision(Reimbursement reimbursement) {
+        if (reimbursement.getFinanceStatus() != FinanceStatus.PENDING) {
+            throw new FinanceDecisionConflictException(
+                    "Finance decision has already been made for reimbursement ID: "
+                            + reimbursement.getReimbursementId());
+        }
     }
 
     public void deleteReimbursement(Long id) {
@@ -73,4 +99,3 @@ public class ReimbursementService {
         reimbursementRepository.delete(reimbursement);
     }
 }
-
