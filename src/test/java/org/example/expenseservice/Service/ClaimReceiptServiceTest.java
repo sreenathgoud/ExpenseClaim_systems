@@ -34,7 +34,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-
+import org.example.expenseservice.dto.ClaimReceiptDownloadResponse;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 @ExtendWith(MockitoExtension.class)
 class ClaimReceiptServiceTest {
 
@@ -214,21 +217,34 @@ class ClaimReceiptServiceTest {
     }
 
     @Test
-    void downloadReceiptShouldReturnExistingReceiptBytes() throws IOException {
+    void downloadReceiptShouldReturnExistingReceiptDetails() throws IOException {
+
         givenEmployeeOwnsDraftClaim();
+
         byte[] expected = new byte[]{1, 2, 3, 4};
+
         Path file = tempDir.resolve("receipts").resolve("download.pdf");
+
         Files.createDirectories(file.getParent());
         Files.write(file, expected);
+
         when(claimReceiptRepository.findByReceiptIdAndClaimClaimId(501L, CLAIM_ID))
-                .thenReturn(Optional.of(receipt(501L, draftClaim, file.toString())));
+                .thenReturn(Optional.of(receipt(
+                        501L, draftClaim, file.toString())));
 
-        byte[] actual = claimReceiptService.downloadReceipt(
-                CLAIM_ID, 501L, EMPLOYEE_ID);
+        ClaimReceiptDownloadResponse actual =
+                claimReceiptService.downloadReceipt(
+                        CLAIM_ID, 501L, EMPLOYEE_ID);
 
-        assertArrayEquals(expected, actual);
+        assertArrayEquals(expected, actual.getFileContent());
+
+        assertEquals("download.pdf", actual.getFileName());
+
+        assertEquals("application/pdf", actual.getContentType());
+
         verify(expenseClaimRepository)
                 .findByClaimIdAndEmployeeId(CLAIM_ID, EMPLOYEE_ID);
+
         verify(claimReceiptRepository)
                 .findByReceiptIdAndClaimClaimId(501L, CLAIM_ID);
     }
@@ -352,7 +368,143 @@ class ClaimReceiptServiceTest {
         verify(claimReceiptRepository, never()).delete(any(ClaimReceipt.class));
         assertTrue(Files.exists(nonEmptyDirectory));
     }
+    @Test
+    void uploadReceiptShouldDeleteFileWhenDatabaseSaveFails() throws IOException {
 
+        givenEmployeeOwnsDraftClaim();
+
+        when(claimReceiptRepository.save(any(ClaimReceipt.class)))
+                .thenThrow(new RuntimeException("Simulated database failure"));
+
+        MockMultipartFile file = validFile(
+                "application/pdf", "receipt.pdf");
+
+        assertThrows(RuntimeException.class,
+                () -> claimReceiptService.uploadReceipt(
+                        CLAIM_ID, EMPLOYEE_ID, file));
+
+        Path receiptDirectory = tempDir.resolve("receipts");
+
+        assertTrue(Files.exists(receiptDirectory));
+
+        try (java.util.stream.Stream<Path> files =
+                     Files.list(receiptDirectory)) {
+
+            assertEquals(0, files.count());
+        }
+    }
+    @Test
+    void uploadReceiptShouldDeleteFileAfterTransactionRollback()
+            throws IOException {
+
+        givenEmployeeOwnsDraftClaim();
+
+        when(claimReceiptRepository.save(any(ClaimReceipt.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            MockMultipartFile file = validFile(
+                    "application/pdf", "receipt.pdf");
+
+            ClaimReceiptResponse response =
+                    claimReceiptService.uploadReceipt(
+                            CLAIM_ID, EMPLOYEE_ID, file);
+
+            Path uploadedFile = Path.of(response.getFilePath());
+
+            assertTrue(Files.exists(uploadedFile));
+
+            List<TransactionSynchronization> synchronizations =
+                    TransactionSynchronizationManager.getSynchronizations();
+
+            assertEquals(1, synchronizations.size());
+
+            for (TransactionSynchronization synchronization : synchronizations) {
+                synchronization.afterCompletion(
+                        TransactionSynchronization.STATUS_ROLLED_BACK);
+            }
+
+            assertFalse(Files.exists(uploadedFile));
+
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+    @Test
+    void uploadReceiptShouldKeepFileAfterTransactionCommit()
+            throws IOException {
+
+        givenEmployeeOwnsDraftClaim();
+
+        when(claimReceiptRepository.save(any(ClaimReceipt.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            MockMultipartFile file = validFile(
+                    "application/pdf", "receipt.pdf");
+
+            ClaimReceiptResponse response =
+                    claimReceiptService.uploadReceipt(
+                            CLAIM_ID, EMPLOYEE_ID, file);
+
+            Path uploadedFile = Path.of(response.getFilePath());
+
+            assertTrue(Files.exists(uploadedFile));
+
+            for (TransactionSynchronization synchronization :
+                    TransactionSynchronizationManager.getSynchronizations()) {
+
+                synchronization.afterCompletion(
+                        TransactionSynchronization.STATUS_COMMITTED);
+            }
+
+            assertTrue(Files.exists(uploadedFile));
+
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+    @Test
+    void deleteFilesAfterCommitShouldDeletePhysicalReceiptFile()
+            throws IOException {
+
+        Path receiptDirectory = tempDir.resolve("receipts");
+
+        Files.createDirectories(receiptDirectory);
+
+        Path receiptFile = receiptDirectory.resolve("receipt.pdf");
+
+        Files.write(receiptFile, new byte[]{1, 2, 3, 4});
+
+        TransactionSynchronizationManager.initSynchronization();
+
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        try {
+            claimReceiptService.deleteFilesAfterCommit(
+                    List.of(receiptFile.toString()));
+
+            // Before commit, file must still exist.
+            assertTrue(Files.exists(receiptFile));
+
+            for (TransactionSynchronization synchronization :
+                    TransactionSynchronizationManager.getSynchronizations()) {
+
+                synchronization.afterCommit();
+            }
+
+            // After commit callback, file should be deleted.
+            assertFalse(Files.exists(receiptFile));
+
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
     private void assertUploadSucceeds(
             String contentType, String originalFileName, String expectedExtension)
             throws IOException {

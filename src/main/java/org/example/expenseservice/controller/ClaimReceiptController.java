@@ -6,7 +6,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
+import org.example.expenseservice.dto.ClaimReceiptDownloadResponse;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import java.util.List;
 
 @RestController
@@ -51,15 +54,23 @@ public class ClaimReceiptController {
             @PathVariable Long receiptId,
             @RequestParam Long employeeId) {
 
-        byte[] fileContent = claimReceiptService.downloadReceipt(
-                claimId, receiptId, employeeId);
+        ClaimReceiptDownloadResponse download =
+                claimReceiptService.downloadReceipt(
+                        claimId, receiptId, employeeId);
 
         return ResponseEntity.ok()
                 .header(
-                        org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"receipt-" + receiptId + "\"")
-                .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
-                .body(fileContent);
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(download.getFileName())
+                                .build()
+                                .toString()
+                )
+                .contentType(
+                        MediaType.parseMediaType(download.getContentType())
+                )
+                .contentLength(download.getFileContent().length)
+                .body(download.getFileContent());
     }
 
     @DeleteMapping("/{receiptId}")
