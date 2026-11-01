@@ -207,7 +207,7 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ steps.image.outputs.name }}:${{ github.ref_name == 'main' && 'production' || 'development' }}
 
   deploy:
-    name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    name: Deploy to EC2 (${{ github.ref_name == 'main' && 'production' || 'development' }})
     if: >-
       github.event_name == 'push' &&
       (github.ref_name == 'development' || github.ref_name == 'main') &&
@@ -357,8 +357,18 @@ jobs:
               chmod 600 .env
               if [[ "$STACK_UPDATE_STARTED" == true ]]; then
                 ROLLBACK_COMPOSE=(docker compose --project-name "$PROJECT" --env-file .env -f docker-compose.yml)
-                if "${ROLLBACK_COMPOSE[@]}" pull "${DEPLOY_SERVICES[@]}" &&
-                   "${ROLLBACK_COMPOSE[@]}" up -d --no-deps "${DEPLOY_SERVICES[@]}"; then
+                mapfile -t ROLLBACK_AVAILABLE_SERVICES < <("${ROLLBACK_COMPOSE[@]}" config --services)
+                ROLLBACK_SERVICES=()
+                for SERVICE in "${DEPLOY_SERVICES[@]}"; do
+                  if [[ " ${ROLLBACK_AVAILABLE_SERVICES[*]} " == *" ${SERVICE} "* ]]; then
+                    ROLLBACK_SERVICES+=("$SERVICE")
+                  else
+                    echo "Skipping rollback for service absent from previous Compose configuration: $SERVICE"
+                  fi
+                done
+                if [[ "${#ROLLBACK_SERVICES[@]}" -gt 0 ]] &&
+                   "${ROLLBACK_COMPOSE[@]}" pull "${ROLLBACK_SERVICES[@]}" &&
+                   "${ROLLBACK_COMPOSE[@]}" up -d --no-deps "${ROLLBACK_SERVICES[@]}"; then
                   echo "Rollback commands completed."
                 else
                   echo "ERROR: Rollback did not complete successfully."
@@ -372,6 +382,22 @@ jobs:
             fi
 
             "${COMPOSE[@]}" ps || true
+          }
+
+          report_user_service_failure() {
+            echo "User Service container state:"
+            "${COMPOSE[@]}" ps -a user-service || true
+            CID="$("${COMPOSE[@]}" ps -a -q user-service || true)"
+            if [[ -n "$CID" ]]; then
+              docker inspect --format \
+                'status={{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} error={{.State.Error}}' \
+                "$CID" || true
+            fi
+            echo "Sanitized User Service startup log tail:"
+            "${COMPOSE[@]}" logs --no-color --tail 100 user-service 2>&1 |
+              sed -E \
+                -e 's#jdbc:mysql://[^[:space:]]+#jdbc:mysql://[REDACTED]#g' \
+                -e 's#((password|token|secret)[=: ]+)[^[:space:]]+#\1[REDACTED]#Ig' || true
           }
 
           DOCKER_CONFIG="$(mktemp -d)"
@@ -423,6 +449,9 @@ jobs:
 
             if [[ "$RUNNING" != true ]]; then
               echo "Service failed to reach running state: $SERVICE"
+              if [[ "$SERVICE" == "user-service" ]]; then
+                report_user_service_failure
+              fi
               echo "Starting rollback."
               rollback_deployment
               exit 1
@@ -475,6 +504,7 @@ jobs:
               done
               if [[ "${STATUS:-}" != "$EXPECTED_STATUS" ]]; then
                 echo "$DESCRIPTION did not return HTTP $EXPECTED_STATUS (last status: ${STATUS:-no response})."
+                report_user_service_failure
                 rollback_deployment
                 exit 1
               fi
