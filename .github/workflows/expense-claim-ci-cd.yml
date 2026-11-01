@@ -483,7 +483,7 @@ jobs:
           HEALTH_CHECKS=(
             "Frontend|$FRONTEND_URL/|200"
             "Expense Service via Eureka and RDS|$GATEWAY_URL/api/expense-categories|200"
-            "Reimbursement Service via Eureka and RDS|$GATEWAY_URL/api/reimbursements|200"
+            "Reimbursement Service via Eureka and RDS|$GATEWAY_URL/api/reimbursements|401"
             "User Service via Eureka and RDS|$GATEWAY_URL/api/auth/login|401"
             "Approval Service via Eureka|$GATEWAY_URL/api/claims/0/approval|401"
           )
