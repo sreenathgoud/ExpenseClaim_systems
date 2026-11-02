@@ -2,11 +2,12 @@
 
 ## Expense approval and reimbursement workflow
 
-1. An administrator creates an account from **Create Employee**, selects a department, and chooses `EMPLOYEE`, `MANAGER`, or `FINANCE_EXECUTIVE`. `ADMIN` cannot be assigned from this form.
-2. In **Departments**, the administrator assigns an active manager in that same department.
-3. An employee submits a claim with expense items and at least one receipt. A manager reviews it and approves or rejects it.
-4. An approved claim creates a pending reimbursement for Finance. A Finance Executive verifies or rejects the reimbursement and can record the payment outcome.
-5. Employees can see the manager decision, finance status, approved amount, and payment status in **My Claims**.
+1. In **Departments**, an administrator creates each department needed by the organization.
+2. The administrator creates an account from **Create Employee**, selects a department, and chooses `EMPLOYEE`, `MANAGER`, or `FINANCE_EXECUTIVE`. `ADMIN` cannot be assigned from this form.
+3. In **Departments**, the administrator assigns an active manager in that same department.
+4. An employee submits a claim with expense items and at least one receipt. A manager reviews it and approves or rejects it.
+5. An approved claim creates a pending reimbursement for Finance. A Finance Executive verifies or rejects the reimbursement and can record the payment outcome.
+6. Employees can see the manager decision, finance status, approved amount, and payment status in **My Claims**.
 
 Manager claim lists and individual claim access are limited to employees in the manager's assigned department. Reimbursement endpoints require a signed JWT and enforce role access; employee reimbursement lookup is checked against the employee ID stored on the reimbursement. Older reimbursement rows without an owner are checked against the employee's claim and assigned to that employee on the first authorized lookup. Sign in again after deployment so the token includes the current employee and manager-department claims.
 
