@@ -47,7 +47,7 @@ export class EmployeeProfile implements OnInit {
       next: ({ employee, user }) => {
         this.profile = {
           employeeId: employee.employeeId,
-          username: user.username,
+          username: employee.username,
           fullName: employee.fullName,
           email: employee.email,
           department: employee.departmentName,

@@ -43,7 +43,7 @@ describe('EmployeeProfile', () => {
     employeeResponse.complete();
     userResponse.next({
       userId: 21,
-      username: 'employee1',
+      username: 'employee2',
       role: 'EMPLOYEE',
       active: true,
       createdAt: '2026-10-28T09:00:00',
@@ -55,6 +55,7 @@ describe('EmployeeProfile', () => {
     expect(fixture.componentInstance.isLoading).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Test Employee');
     expect(fixture.nativeElement.textContent).toContain('HR');
+    expect(fixture.componentInstance.profile?.username).toBe('employee1');
     expect(fixture.nativeElement.textContent).not.toContain('Loading your profile');
   });
 });
