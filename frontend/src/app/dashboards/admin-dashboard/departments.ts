@@ -3,15 +3,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
+import {
+  Department,
+  EmployeeAccount,
+  EmployeeApiService,
+} from '../../services/employee-api.service';
 
 type DepartmentEmployee = EmployeeAccount;
-
-interface Department {
-  departmentId: number;
-  departmentName: string;
-  managerEmployeeId: number | null;
-}
 
 @Component({
   standalone: true,
@@ -33,6 +31,10 @@ export class Departments implements OnInit {
   managerAssignmentMessage = '';
   managerAssignmentError = '';
   savingManagerDepartmentId: number | null = null;
+  newDepartmentName = '';
+  departmentCreationMessage = '';
+  departmentCreationError = '';
+  isCreatingDepartment = false;
 
   ngOnInit(): void {
     forkJoin({
@@ -91,6 +93,34 @@ export class Departments implements OnInit {
         employee.role === 'MANAGER' &&
         employee.isActive,
     );
+  }
+
+  createDepartment(): void {
+    const departmentName = this.newDepartmentName.trim();
+    this.departmentCreationMessage = '';
+    this.departmentCreationError = '';
+
+    if (!departmentName) {
+      this.departmentCreationError = 'Enter a department name.';
+      return;
+    }
+
+    if (this.isCreatingDepartment) return;
+
+    this.isCreatingDepartment = true;
+    this.employeeApi.createDepartment({ departmentName }).subscribe({
+      next: (department) => {
+        this.departments = [...this.departments, department];
+        this.newDepartmentName = '';
+        this.clearFilters();
+        this.departmentCreationMessage = `${department.departmentName} department created.`;
+        this.isCreatingDepartment = false;
+      },
+      error: (error: unknown) => {
+        this.departmentCreationError = this.employeeApi.getErrorMessage(error);
+        this.isCreatingDepartment = false;
+      },
+    });
   }
 
   viewDepartment(department: Department): void {

@@ -111,6 +111,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'change-password',
+    loadComponent: () =>
+      import('./account/change-password').then(
+        (component) => component.ChangePassword,
+      )
+  },
+  {
     path: '**',
     redirectTo: '',
   },

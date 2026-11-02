@@ -56,6 +56,35 @@
         </div>
       </div>
 
+      <form class="department-create-form" (ngSubmit)="createDepartment()">
+        <div>
+          <label for="newDepartmentName" class="form-label">Create Department</label>
+          <input
+            id="newDepartmentName"
+            name="newDepartmentName"
+            type="text"
+            class="form-control"
+            placeholder="Department name"
+            maxlength="100"
+            required
+            [(ngModel)]="newDepartmentName"
+            [disabled]="isCreatingDepartment"
+          >
+        </div>
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="isCreatingDepartment || !newDepartmentName.trim()"
+        >{{ isCreatingDepartment ? 'Creating…' : 'Create Department' }}</button>
+      </form>
+
+      @if (departmentCreationError) {
+        <div class="sample-notice" role="alert">{{ departmentCreationError }}</div>
+      }
+      @if (departmentCreationMessage) {
+        <div class="sample-notice" role="status">{{ departmentCreationMessage }}</div>
+      }
+
       <div class="filters">
         <div>
           <label for="departmentSearch" class="form-label">Search departments</label>

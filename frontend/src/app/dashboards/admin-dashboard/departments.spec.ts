@@ -1,8 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
-import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
+import {
+  Department,
+  DepartmentRequest,
+  EmployeeAccount,
+  EmployeeApiService,
+} from '../../services/employee-api.service';
 import { Departments } from './departments';
 
 describe('Departments', () => {
@@ -26,9 +31,17 @@ describe('Departments', () => {
         managerEmployeeId,
       }),
   );
+  const createDepartment = vi.fn((request: DepartmentRequest) =>
+    of({
+      departmentId: 5,
+      departmentName: request.departmentName,
+      managerEmployeeId: null,
+    } satisfies Department),
+  );
 
   beforeEach(async () => {
     assignDepartmentManager.mockClear();
+    createDepartment.mockClear();
     await TestBed.configureTestingModule({
       imports: [Departments],
       providers: [
@@ -39,6 +52,7 @@ describe('Departments', () => {
             getDepartments: () => of(departments),
             refreshEmployees: () => of(employees),
             assignDepartmentManager,
+            createDepartment,
             getErrorMessage: () => 'Request failed',
           },
         },
@@ -98,5 +112,47 @@ describe('Departments', () => {
     expect(engineering.managerEmployeeId).toBeNull();
     expect(component.managerFor(engineering)).toBeNull();
     expect(component.managerAssignmentMessage).toContain('saved');
+  });
+
+  it('creates a department and adds it to the directory', () => {
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.newDepartmentName = '  Customer Support  ';
+
+    component.createDepartment();
+
+    expect(createDepartment).toHaveBeenCalledWith({ departmentName: 'Customer Support' });
+    expect(component.departments.at(-1)).toEqual({
+      departmentId: 5,
+      departmentName: 'Customer Support',
+      managerEmployeeId: null,
+    });
+    expect(component.departmentCreationMessage).toContain('Customer Support');
+    expect(component.newDepartmentName).toBe('');
+  });
+
+  it('rejects a blank department name without calling the API', () => {
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.createDepartment();
+
+    expect(createDepartment).not.toHaveBeenCalled();
+    expect(component.departmentCreationError).toBe('Enter a department name.');
+  });
+
+  it('displays department creation errors from the API', () => {
+    createDepartment.mockReturnValueOnce(throwError(() => new Error('duplicate')));
+    const fixture = TestBed.createComponent(Departments);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.newDepartmentName = 'Engineering';
+
+    component.createDepartment();
+
+    expect(component.departmentCreationError).toBe('Request failed');
+    expect(component.isCreatingDepartment).toBe(false);
   });
 });
