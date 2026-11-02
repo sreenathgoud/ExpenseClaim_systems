@@ -243,6 +243,18 @@ export class WorkflowApiService {
     );
   }
 
+  getAllPaymentTransactions(): Observable<PaymentTransaction[]> {
+    return this.http.get<PaymentTransaction[]>(`${this.apiUrl}/payment-transactions`).pipe(
+      map((transactions) =>
+        transactions.map((transaction) => ({
+          ...transaction,
+          reimbursementId:
+            transaction.reimbursement?.reimbursementId ?? transaction.reimbursementId,
+        })),
+      ),
+    );
+  }
+
   createPaymentTransaction(
     reimbursementId: number,
     transaction: Pick<PaymentTransaction, 'paymentMode' | 'transactionRef' | 'amount' | 'status'>,

@@ -4,6 +4,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
 import { ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
 
 interface PendingClaim {
@@ -25,6 +26,7 @@ interface PendingClaim {
   templateUrl: './pending-claims.html',
 })
 export class PendingClaims implements OnInit {
+  readonly authentication = inject(AuthenticationService);
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 

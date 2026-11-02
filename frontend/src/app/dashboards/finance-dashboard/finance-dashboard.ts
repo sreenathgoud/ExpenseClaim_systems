@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
 import { ExpenseClaim, Reimbursement, WorkflowApiService } from '../../services/workflow-api.service';
 
 interface FinanceReimbursement extends Reimbursement {
@@ -16,6 +17,7 @@ interface FinanceReimbursement extends Reimbursement {
   templateUrl: './finance-dashboard.html',
 })
 export class FinanceDashboard implements OnInit {
+  readonly authentication = inject(AuthenticationService);
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 

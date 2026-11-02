@@ -4,6 +4,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
 import { WorkflowApiService, ClaimApproval, ClaimReceipt, ExpenseClaim, ApprovalHistoryEntry } from '../../services/workflow-api.service';
 
 interface ClaimRecord extends ExpenseClaim {
@@ -21,6 +22,7 @@ interface ClaimRecord extends ExpenseClaim {
   templateUrl: './claim-details.html',
 })
 export class ClaimDetails implements OnInit {
+  readonly authentication = inject(AuthenticationService);
   private readonly route = inject(ActivatedRoute);
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);

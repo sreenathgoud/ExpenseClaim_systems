@@ -4,6 +4,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, switchMap } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
 import {
   PaymentMode,
   PaymentTransaction,
@@ -20,6 +21,7 @@ import {
   templateUrl: './reimbursement-details.html',
 })
 export class ReimbursementDetails implements OnInit {
+  readonly authentication = inject(AuthenticationService);
   private readonly route = inject(ActivatedRoute);
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);

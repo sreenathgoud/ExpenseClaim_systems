@@ -49,6 +49,22 @@ describe('ManagerDashboard', () => {
     expect(router.url).toBe('/manager/pending-claims');
   });
 
+  it('clears the session and routes to login from Logout', async () => {
+    sessionStorage.setItem('expense-claim.access-token', 'test-token');
+    sessionStorage.setItem('expense-claim.user-id', '1');
+    const logoutLink = fixture.nativeElement.querySelector(
+      '.sidebar-bottom a[routerLink="/"]',
+    ) as HTMLAnchorElement | null;
+    expect(logoutLink).toBeTruthy();
+
+    logoutLink!.click();
+    await fixture.whenStable();
+
+    expect(sessionStorage.getItem('expense-claim.access-token')).toBeNull();
+    expect(sessionStorage.getItem('expense-claim.user-id')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
+
   it('explains how an administrator assigns the manager after a forbidden response', async () => {
     getManagerClaims.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 403 })),

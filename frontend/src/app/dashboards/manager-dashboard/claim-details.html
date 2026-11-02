@@ -12,7 +12,7 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <span class="menu-item unavailable" aria-disabled="true">Logout</span>
+      <a class="menu-item" routerLink="/" (click)="authentication.clearSession()">Logout</a>
     </div>
   </aside>
 

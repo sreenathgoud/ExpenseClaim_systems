@@ -90,6 +90,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'finance/payment-history',
+    loadComponent: () =>
+      import('./dashboards/finance-dashboard/payment-history').then(
+        (component) => component.PaymentHistory,
+      )
+  },
+  {
     path: 'submit-expense',
     loadComponent: () =>
       import('./dashboards/employee-dashboard/submit-expense').then(

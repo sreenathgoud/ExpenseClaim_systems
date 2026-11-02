@@ -1,0 +1,131 @@
+<div class="finance-page">
+  <aside class="sidebar">
+    <div class="brand"><h3>ExpenseFlow</h3><p>Finance Portal</p></div>
+    <nav class="menu" aria-label="Finance navigation">
+      <a class="menu-item" routerLink="/finance-dashboard">Dashboard</a>
+      <a class="menu-item" routerLink="/finance/verify-claims">Verify Claims</a>
+      <a class="menu-item" routerLink="/finance/verify-claims">Reimbursement Details</a>
+      <a class="menu-item active" routerLink="/finance/payment-history">Payment History</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <a class="menu-item" routerLink="/" (click)="authentication.clearSession()">Logout</a>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1>Payment History</h1>
+        <p>Review payment transactions recorded for reimbursements.</p>
+      </div>
+      <div class="user-info"><div class="user-avatar">F</div><span>Finance Executive</span></div>
+    </header>
+
+    @if (loadError) {
+      <div class="sample-notice" role="alert">{{ loadError }}</div>
+    }
+    @if (isLoading) {
+      <div class="sample-notice" role="status">Loading payment history…</div>
+    }
+
+    <section class="summary-cards" aria-label="Payment history summary">
+      <article class="summary-card">
+        <h2>Total Transactions</h2>
+        <p>{{ transactions.length }}</p>
+      </article>
+      <article class="summary-card verified-card">
+        <h2>Completed Payments</h2>
+        <p>{{ completedCount }}</p>
+      </article>
+    </section>
+
+    <section class="finance-card">
+      <div class="section-heading">
+        <div><h2>Payment Transactions</h2><p>Records from the reimbursement service.</p></div>
+      </div>
+      <div class="filters">
+        <div>
+          <label for="paymentSearch" class="form-label">Search transactions</label>
+          <input
+            id="paymentSearch"
+            name="paymentSearch"
+            type="search"
+            class="form-control"
+            placeholder="Transaction, reimbursement, or reference"
+            [(ngModel)]="searchText"
+          >
+        </div>
+        <div>
+          <label for="paymentStatus" class="form-label">Transaction status</label>
+          <select id="paymentStatus" name="paymentStatus" class="form-select" [(ngModel)]="statusFilter">
+            <option value="">All statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="FAILED">Failed</option>
+          </select>
+        </div>
+        <div>
+          <label for="paymentMode" class="form-label">Payment mode</label>
+          <select id="paymentMode" name="paymentMode" class="form-select" [(ngModel)]="paymentModeFilter">
+            <option value="">All modes</option>
+            <option value="BANK_TRANSFER">Bank transfer</option>
+            <option value="UPI">UPI</option>
+            <option value="CHEQUE">Cheque</option>
+            <option value="CASH">Cash</option>
+          </select>
+        </div>
+        <div class="clear-filter-wrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="clearFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Transaction ID</th>
+              <th scope="col">Reimbursement ID</th>
+              <th scope="col">Payment Mode</th>
+              <th scope="col">Reference</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col">Transaction Date</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (transaction of filteredTransactions; track transaction.transactionId) {
+              <tr>
+                <td>{{ transaction.transactionId }}</td>
+                <td>{{ transaction.reimbursementId }}</td>
+                <td>{{ transaction.paymentMode }}</td>
+                <td>{{ transaction.transactionRef ?? '—' }}</td>
+                <td>{{ transaction.amount | currency:'INR':'symbol':'1.2-2' }}</td>
+                <td><span class="status-badge" [ngClass]="transaction.status.toLowerCase()">{{ transaction.status }}</span></td>
+                <td>{{ transaction.transactionDate | date:'medium' }}</td>
+                <td>
+                  <a
+                    class="btn btn-sm btn-outline-primary"
+                    [routerLink]="['/finance/reimbursement-details', transaction.reimbursementId]"
+                  >View Reimbursement</a>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-state">
+                  @if (isLoading) {
+                    Loading payment transactions…
+                  } @else if (transactions.length === 0) {
+                    No payment transactions have been recorded yet.
+                  } @else {
+                    No transactions match your search or filters.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>

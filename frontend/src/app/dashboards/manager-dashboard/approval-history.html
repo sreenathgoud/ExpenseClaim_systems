@@ -9,7 +9,9 @@
       <a class="menu-item" routerLink="/manager/pending-claims">Pending Claims</a>
       <a class="menu-item active" routerLink="/manager/approval-history">Approval History</a>
     </nav>
-    <div class="sidebar-bottom"><span class="menu-item unavailable" aria-disabled="true">Logout</span></div>
+    <div class="sidebar-bottom">
+      <a class="menu-item" routerLink="/" (click)="authentication.clearSession()">Logout</a>
+    </div>
   </aside>
 
   <main class="main-content">

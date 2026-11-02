@@ -5,9 +5,11 @@
       <a class="menu-item" routerLink="/finance-dashboard">Dashboard</a>
       <a class="menu-item active" routerLink="/finance/verify-claims">Verify Claims</a>
       <a class="menu-item" routerLink="/finance-dashboard">Reimbursement Details</a>
-      <span class="menu-item unavailable" aria-disabled="true">Payment History</span>
+      <a class="menu-item" routerLink="/finance/payment-history">Payment History</a>
     </nav>
-    <div class="sidebar-bottom"><span class="menu-item unavailable" aria-disabled="true">Logout</span></div>
+    <div class="sidebar-bottom">
+      <a class="menu-item" routerLink="/" (click)="authentication.clearSession()">Logout</a>
+    </div>
   </aside>
 
   <main class="main-content">

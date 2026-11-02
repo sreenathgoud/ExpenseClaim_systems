@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { AuthenticationService } from '../../auth/authentication.service';
 import { ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
 
 interface ManagerClaim extends ExpenseClaim {
@@ -17,6 +18,7 @@ interface ManagerClaim extends ExpenseClaim {
   templateUrl: './manager-dashboard.html',
 })
 export class ManagerDashboard implements OnInit {
+  readonly authentication = inject(AuthenticationService);
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
