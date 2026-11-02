@@ -20,6 +20,11 @@ export interface LoginResponse {
   role: BackendRole;
 }
 
+export interface PasswordChangeRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthenticationService {
   private readonly http = inject(HttpClient);
@@ -38,6 +43,41 @@ export class AuthenticationService {
           sessionStorage.setItem(this.userIdStorageKey, String(response.userId));
         }),
       );
+  }
+
+  changePassword(request: PasswordChangeRequest): Observable<void> {
+    return this.http.put<void>(`${API_GATEWAY_BASE_URL}/api/users/me/password`, request);
+  }
+
+  getPasswordChangeErrorMessage(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) {
+      return 'Password could not be changed. Please try again.';
+    }
+
+    if (error.status === 0) {
+      return 'The user service is unavailable. Please try again shortly.';
+    }
+    if (error.status === 401) {
+      return 'Your session has expired. Sign in again to change your password.';
+    }
+
+    const body: unknown = error.error;
+    if (typeof body === 'string' && body.trim() && !body.trim().startsWith('<')) {
+      return body;
+    }
+    if (body && typeof body === 'object') {
+      if ('detail' in body && typeof body.detail === 'string' && body.detail.trim()) {
+        return body.detail;
+      }
+      if ('message' in body && typeof body.message === 'string' && body.message.trim()) {
+        return body.message;
+      }
+    }
+
+    if (error.status === 400) {
+      return 'The current password is incorrect or the new password does not meet the requirements.';
+    }
+    return 'Password could not be changed. Please try again.';
   }
 
   getAccessToken(): string | null {

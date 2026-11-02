@@ -1,1 +1,8 @@
+@if (showPasswordLink) {
+  <a
+    class="account-password-link"
+    routerLink="/change-password"
+    [queryParams]="{ returnUrl: router.url }"
+  >Change password</a>
+}
 <router-outlet></router-outlet>

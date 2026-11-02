@@ -9,6 +9,8 @@
 5. An approved claim creates a pending reimbursement for Finance. A Finance Executive verifies or rejects the reimbursement and can record the payment outcome.
 6. Employees can see the manager decision, finance status, approved amount, and payment status in **My Claims**.
 
+Every signed-in role can open **Change password** from the app-wide account link. The user must provide their current password and confirm a new password of at least eight characters.
+
 Manager claim lists and individual claim access are limited to employees in the manager's assigned department. Reimbursement endpoints require a signed JWT and enforce role access; employee reimbursement lookup is checked against the employee ID stored on the reimbursement. Older reimbursement rows without an owner are checked against the employee's claim and assigned to that employee on the first authorized lookup. Sign in again after deployment so the token includes the current employee and manager-department claims.
 
 Payment transactions are records entered by Finance; the application does not connect to a bank or transfer money. A real payout integration requires a separately selected payment provider and its secure configuration.

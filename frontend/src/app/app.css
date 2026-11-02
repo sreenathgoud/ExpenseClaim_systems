@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+
+.account-password-link {
+  position: fixed;
+  z-index: 1100;
+  right: 16px;
+  bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid #17365d;
+  border-radius: 6px;
+  color: #fff;
+  background: #17365d;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}
+
+.account-password-link:hover,
+.account-password-link:focus-visible {
+  color: #fff;
+  background: #2c527e;
+}
