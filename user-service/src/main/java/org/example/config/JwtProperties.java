@@ -8,7 +8,7 @@ import java.time.Duration;
 public class JwtProperties {
 
     private String issuer = "user-service";
-    private Duration accessTokenTtl = Duration.ofMinutes(15);
+    private Duration accessTokenTtl = Duration.ofHours(8);
     private String privateKeyLocation;
     private String publicKeyLocation;
     private String keyId = "user-service-key-1";

@@ -30,6 +30,7 @@ export class AuthenticationService {
   private readonly http = inject(HttpClient);
   private readonly tokenStorageKey = 'expense-claim.access-token';
   private readonly userIdStorageKey = 'expense-claim.user-id';
+  private readonly expiredSessionStorageKey = 'expense-claim.session-expired';
 
   login(credentials: LoginRequest): Observable<LoginResponse> {
     return this.http
@@ -92,6 +93,16 @@ export class AuthenticationService {
   clearSession(): void {
     sessionStorage.removeItem(this.tokenStorageKey);
     sessionStorage.removeItem(this.userIdStorageKey);
+  }
+
+  markSessionExpired(): void {
+    sessionStorage.setItem(this.expiredSessionStorageKey, 'true');
+  }
+
+  consumeSessionExpired(): boolean {
+    const wasExpired = sessionStorage.getItem(this.expiredSessionStorageKey) === 'true';
+    sessionStorage.removeItem(this.expiredSessionStorageKey);
+    return wasExpired;
   }
 
   getLoginErrorMessage(error: unknown): string {

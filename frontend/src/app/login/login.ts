@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -10,7 +10,7 @@ import { AuthenticationService, BackendRole } from '../auth/authentication.servi
   imports: [FormsModule],
   templateUrl: './login.html',
 })
-export class Login {
+export class Login implements OnInit {
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
 
@@ -18,6 +18,12 @@ export class Login {
   password = '';
   isSubmitting = false;
   errorMessage = '';
+
+  ngOnInit(): void {
+    if (this.authentication.consumeSessionExpired()) {
+      this.errorMessage = 'Your session expired. Sign in again to continue.';
+    }
+  }
 
   login(): void {
     if (this.isSubmitting) return;
