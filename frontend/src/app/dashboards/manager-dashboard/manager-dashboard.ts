@@ -45,7 +45,9 @@ export class ManagerDashboard implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
-        this.loadError = this.workflowApi.getErrorMessage(error);
+        this.loadError = error instanceof HttpErrorResponse && error.status === 403
+          ? 'This manager account is not assigned to its department. An administrator must open Admin Portal > Departments > View Details, select this active manager, and save the assignment. Then sign out and sign in again. To approve a claim afterward, open Pending Claims > View Claim Details > Approve Claim.'
+          : this.workflowApi.getErrorMessage(error);
         this.isLoading = false;
         this.changeDetector.markForCheck();
       },
