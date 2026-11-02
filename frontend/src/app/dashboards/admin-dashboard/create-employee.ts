@@ -1,6 +1,7 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { TimeoutError, timeout } from 'rxjs';
 import { AuthenticationService } from '../../auth/authentication.service';
 import { EmployeeApiService, Department } from '../../services/employee-api.service';
 
@@ -15,6 +16,7 @@ export class CreateEmployee implements OnInit {
   private readonly employeeApi = inject(EmployeeApiService);
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   username = '';
   password = '';
@@ -77,9 +79,11 @@ export class CreateEmployee implements OnInit {
           this.isCreated = true;
           this.isSubmitting = false;
           this.resetAccountFields(form);
+          this.changeDetector.markForCheck();
           this.employeeApi.refreshEmployees().subscribe({
             error: (error: unknown) => {
               this.listRefreshError = `The account was created, but the employee list could not refresh. ${this.employeeApi.getErrorMessage(error)}`;
+              this.changeDetector.markForCheck();
             },
           });
         },
@@ -87,6 +91,7 @@ export class CreateEmployee implements OnInit {
           this.feedbackMessage = this.employeeApi.getErrorMessage(error);
           this.isCreated = false;
           this.isSubmitting = false;
+          this.changeDetector.markForCheck();
         },
       });
   }
@@ -101,16 +106,27 @@ export class CreateEmployee implements OnInit {
   private loadDepartments(): void {
     this.isLoadingDepartments = true;
     this.departmentsError = '';
-    this.employeeApi.getDepartments().subscribe({
+    this.employeeApi.getDepartments().pipe(timeout({ first: 15000 })).subscribe({
       next: (departments) => {
         this.departments = departments;
         this.isLoadingDepartments = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
-        this.departmentsError = this.employeeApi.getErrorMessage(error);
+        this.departmentsError =
+          error instanceof TimeoutError
+            ? 'Loading departments took too long. Check your connection and try again.'
+            : this.employeeApi.getErrorMessage(error);
         this.isLoadingDepartments = false;
+        this.changeDetector.markForCheck();
       },
     });
+  }
+
+  retryLoadingDepartments(): void {
+    if (!this.isLoadingDepartments) {
+      this.loadDepartments();
+    }
   }
 
   private resetAccountFields(form: NgForm): void {

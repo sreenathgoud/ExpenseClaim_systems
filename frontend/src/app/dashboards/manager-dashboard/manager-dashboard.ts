@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import { ExpenseClaim, WorkflowApiService } from '../../services/workflow-api.service';
@@ -18,6 +18,7 @@ interface ManagerClaim extends ExpenseClaim {
 })
 export class ManagerDashboard implements OnInit {
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   claims: ManagerClaim[] = [];
   selectedClaim: ManagerClaim | null = null;
@@ -41,10 +42,12 @@ export class ManagerDashboard implements OnInit {
       next: (claims) => {
         this.claims = claims;
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.loadError = this.workflowApi.getErrorMessage(error);
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
       });
   }

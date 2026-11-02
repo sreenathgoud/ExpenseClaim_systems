@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 import { ExpenseClaim, Reimbursement, WorkflowApiService } from '../../services/workflow-api.service';
@@ -17,6 +17,7 @@ interface FinanceReimbursement extends Reimbursement {
 })
 export class FinanceDashboard implements OnInit {
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   reimbursements: FinanceReimbursement[] = [];
   isLoading = true;
@@ -36,10 +37,12 @@ export class FinanceDashboard implements OnInit {
         next: (reimbursements) => {
           this.reimbursements = reimbursements;
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
       });
   }

@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import { AuthenticationService } from '../../auth/authentication.service';
@@ -21,6 +21,7 @@ export class EmployeeDashboard implements OnInit {
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   claims: DashboardClaim[] = [];
   isLoading = true;
@@ -55,10 +56,12 @@ export class EmployeeDashboard implements OnInit {
         next: (claims) => {
           this.claims = claims;
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
       });
   }

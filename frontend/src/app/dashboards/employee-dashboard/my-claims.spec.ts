@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { routes } from '../../app.routes';
 import { EmployeeApiService } from '../../services/employee-api.service';
 import { WorkflowApiService } from '../../services/workflow-api.service';
@@ -73,5 +73,41 @@ describe('MyClaims', () => {
     expect(component.claims[0].reimbursement?.paymentStatus).toBe('COMPLETED');
     expect(fixture.nativeElement.textContent).toContain('VERIFIED');
     expect(fixture.nativeElement.textContent).toContain('COMPLETED');
+  });
+
+  it('renders claims after asynchronous API responses complete', async () => {
+    const employeeResponse = new Subject<{ employeeId: number }>();
+    const claimsResponse = new Subject<typeof claim[]>();
+    const employeeApi = {
+      getCurrentEmployee: vi.fn(() => employeeResponse),
+    };
+    const workflowApi = {
+      getEmployeeClaims: vi.fn(() => claimsResponse),
+      getClaimReceipts: () => of([]),
+      getCurrentApproval: () => of({
+        approvalId: 71,
+        claimId: 801,
+        managerId: 501,
+        decision: 'APPROVED' as const,
+        comments: '',
+        decidedAt: '2026-10-29T09:00:00',
+      }),
+      getReimbursementByClaimId: () => of(reimbursement),
+      getErrorMessage: () => 'Request failed',
+    };
+    TestBed.overrideProvider(EmployeeApiService, { useValue: employeeApi });
+    TestBed.overrideProvider(WorkflowApiService, { useValue: workflowApi });
+
+    const fixture = TestBed.createComponent(MyClaims);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Loading your claims');
+
+    employeeResponse.next({ employeeId: 401 });
+    claimsResponse.next([claim]);
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.isLoading).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Business travel');
+    expect(fixture.nativeElement.textContent).not.toContain('Loading your claims');
   });
 });

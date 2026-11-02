@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -23,6 +23,7 @@ interface ClaimRecord extends ExpenseClaim {
 export class ClaimDetails implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   claim: ClaimRecord | null = null;
   rejectionReason = '';
@@ -72,10 +73,12 @@ export class ClaimDetails implements OnInit {
         next: (claim) => {
           this.claim = claim;
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
       });
   }
@@ -120,6 +123,7 @@ export class ClaimDetails implements OnInit {
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
         },
       });
   }
@@ -154,11 +158,13 @@ export class ClaimDetails implements OnInit {
         ];
         this.actionMessage = `Claim #${claim.claimId} was ${decision.toLowerCase()}.`;
         this.isSubmitting = false;
+        this.changeDetector.markForCheck();
         if (decision === 'APPROVED') this.ensureReimbursement();
       },
       error: (error: unknown) => {
         this.actionMessage = this.workflowApi.getErrorMessage(error);
         this.isSubmitting = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -180,6 +186,7 @@ export class ClaimDetails implements OnInit {
       .subscribe({
         error: (error: unknown) => {
           this.reimbursementError = this.workflowApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
         },
       });
   }

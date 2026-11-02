@@ -1,5 +1,5 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -29,6 +29,7 @@ export class EmployeeProfile implements OnInit {
   private readonly employeeApi = inject(EmployeeApiService);
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   private originalProfile: EmployeeProfileData | null = null;
   profile: EmployeeProfileData | null = null;
@@ -57,10 +58,12 @@ export class EmployeeProfile implements OnInit {
         };
         this.originalProfile = { ...this.profile };
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.loadError = this.employeeApi.getErrorMessage(error);
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -104,10 +107,12 @@ export class EmployeeProfile implements OnInit {
           this.isEditing = false;
           this.isSaving = false;
           this.saveMessage = 'Profile changes were saved.';
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.isSaving = false;
           this.saveMessage = this.employeeApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
         },
       });
   }

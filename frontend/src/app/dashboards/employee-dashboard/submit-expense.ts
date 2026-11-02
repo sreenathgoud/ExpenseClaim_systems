@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { concatMap, finalize, from, map, switchMap, tap, toArray } from 'rxjs';
@@ -30,6 +30,7 @@ export class SubmitExpense implements OnInit {
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   employeeId: number | null = null;
   categories: ExpenseCategory[] = [];
@@ -49,16 +50,22 @@ export class SubmitExpense implements OnInit {
       next: (employee) => {
         this.employeeId = employee.employeeId;
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.loadError = this.employeeApi.getErrorMessage(error);
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
     this.workflowApi.getExpenseCategories().subscribe({
-      next: (categories) => (this.categories = categories),
+      next: (categories) => {
+        this.categories = categories;
+        this.changeDetector.markForCheck();
+      },
       error: (error: unknown) => {
         this.loadError = this.workflowApi.getErrorMessage(error);
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -162,6 +169,7 @@ export class SubmitExpense implements OnInit {
           this.expenseItems = [this.createExpenseItem()];
           this.receipts = [];
           form.resetForm();
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           const detail = this.workflowApi.getErrorMessage(error);
@@ -169,6 +177,7 @@ export class SubmitExpense implements OnInit {
             createdClaimId === null
               ? detail
               : `Claim draft #${createdClaimId} was saved, but could not be submitted. ${detail}`;
+          this.changeDetector.markForCheck();
         },
       });
   }

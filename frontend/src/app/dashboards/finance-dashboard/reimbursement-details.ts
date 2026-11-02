@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, switchMap } from 'rxjs';
@@ -22,6 +22,7 @@ import {
 export class ReimbursementDetails implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   reimbursement: Reimbursement | null = null;
   transactions: PaymentTransaction[] = [];
@@ -51,10 +52,12 @@ export class ReimbursementDetails implements OnInit {
         this.transactions = transactions;
         this.amount = reimbursement.approvedAmount;
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.loadError = this.workflowApi.getErrorMessage(error);
         this.isLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -107,10 +110,12 @@ export class ReimbursementDetails implements OnInit {
             ? 'Manual payment recorded as completed. No funds were transferred by this app.'
             : 'Manual payment record saved. No funds were transferred by this app.';
           this.isSubmitting = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.actionMessage = this.workflowApi.getErrorMessage(error);
           this.isSubmitting = false;
+          this.changeDetector.markForCheck();
         },
       });
   }

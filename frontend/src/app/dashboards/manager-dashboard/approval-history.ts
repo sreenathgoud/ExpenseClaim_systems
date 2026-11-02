@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
@@ -20,6 +20,7 @@ interface ApprovalRecord extends ApprovalHistoryEntry {
 })
 export class ApprovalHistory implements OnInit {
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   searchText = '';
   decisionFilter: ApprovalHistoryEntry['decision'] | '' = '';
@@ -45,10 +46,12 @@ export class ApprovalHistory implements OnInit {
         next: (records) => {
           this.records = records;
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
       });
   }

@@ -179,6 +179,14 @@
                 <option [ngValue]="department.departmentId">{{ department.departmentName }}</option>
               }
             </select>
+            @if (departmentsError) {
+              <div class="alert alert-danger mt-2" role="alert">
+                Could not load departments: {{ departmentsError }}
+                <button type="button" class="btn btn-link p-0 ms-1" (click)="retryLoadingDepartments()">
+                  Retry
+                </button>
+              </div>
+            }
             @if (isLoadingDepartments) {
               <div class="form-text">Loading departments…</div>
             } @else if (!departmentsError && departments.length === 0) {

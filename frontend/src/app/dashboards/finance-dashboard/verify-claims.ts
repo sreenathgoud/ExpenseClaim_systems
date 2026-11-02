@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
@@ -18,6 +18,7 @@ interface ReimbursementRecord extends Reimbursement {
 })
 export class VerifyClaims implements OnInit {
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   searchText = '';
   financeStatusFilter: Reimbursement['financeStatus'] | '' = '';
@@ -46,10 +47,12 @@ export class VerifyClaims implements OnInit {
         next: (reimbursements) => {
           this.reimbursements = reimbursements;
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
       });
   }
@@ -125,10 +128,12 @@ export class VerifyClaims implements OnInit {
         this.actionMessage = `Reimbursement #${record.reimbursementId} was verified.`;
         this.isSubmitting = false;
         this.selectedReimbursement = null;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.validationMessage = this.workflowApi.getErrorMessage(error);
         this.isSubmitting = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -151,10 +156,12 @@ export class VerifyClaims implements OnInit {
         this.actionMessage = `Reimbursement #${record.reimbursementId} was rejected.`;
         this.isSubmitting = false;
         this.selectedReimbursement = null;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.validationMessage = this.workflowApi.getErrorMessage(error);
         this.isSubmitting = false;
+        this.changeDetector.markForCheck();
       },
     });
   }

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -20,6 +20,7 @@ type DepartmentEmployee = EmployeeAccount;
 })
 export class Departments implements OnInit {
   private readonly employeeApi = inject(EmployeeApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   searchText = '';
   managerFilter: 'assigned' | 'unassigned' | '' = '';
@@ -44,9 +45,11 @@ export class Departments implements OnInit {
       next: ({ departments, employees }) => {
         this.departments = departments;
         this.employees = employees;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.loadError = this.employeeApi.getErrorMessage(error);
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -115,10 +118,12 @@ export class Departments implements OnInit {
         this.clearFilters();
         this.departmentCreationMessage = `${department.departmentName} department created.`;
         this.isCreatingDepartment = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.departmentCreationError = this.employeeApi.getErrorMessage(error);
         this.isCreatingDepartment = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -144,10 +149,12 @@ export class Departments implements OnInit {
           this.selectedManagerEmployeeId = updatedDepartment.managerEmployeeId;
           this.managerAssignmentMessage = 'Department manager assignment was saved.';
           this.savingManagerDepartmentId = null;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.managerAssignmentError = this.employeeApi.getErrorMessage(error);
           this.savingManagerDepartmentId = null;
+          this.changeDetector.markForCheck();
         },
       });
   }

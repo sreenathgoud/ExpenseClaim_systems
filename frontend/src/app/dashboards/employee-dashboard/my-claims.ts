@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -30,6 +30,7 @@ interface EmployeeClaim extends ExpenseClaim {
 export class MyClaims implements OnInit {
   private readonly employeeApi = inject(EmployeeApiService);
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   searchClaimId = '';
   statusFilter: ExpenseClaimStatus | '' = '';
@@ -92,10 +93,12 @@ export class MyClaims implements OnInit {
         next: (claims) => {
           this.claims = claims;
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
           this.isLoading = false;
+          this.changeDetector.markForCheck();
         },
       });
   }
@@ -152,6 +155,7 @@ export class MyClaims implements OnInit {
         },
         error: (error: unknown) => {
           this.loadError = this.workflowApi.getErrorMessage(error);
+          this.changeDetector.markForCheck();
         },
       });
   }

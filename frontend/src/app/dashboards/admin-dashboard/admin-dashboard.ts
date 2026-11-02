@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthenticationService } from '../../auth/authentication.service';
 import { EmployeeAccount, EmployeeApiService } from '../../services/employee-api.service';
@@ -15,6 +15,7 @@ export class AdminDashboard implements OnInit {
   private readonly authentication = inject(AuthenticationService);
   private readonly router = inject(Router);
   private readonly employeeApi = inject(EmployeeApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   employees: EmployeeAccount[] = [];
   totalDepartments = 0;
@@ -22,15 +23,23 @@ export class AdminDashboard implements OnInit {
 
   ngOnInit(): void {
     this.employeeApi.getDepartments().subscribe({
-      next: (departments) => (this.totalDepartments = departments.length),
+      next: (departments) => {
+        this.totalDepartments = departments.length;
+        this.changeDetector.markForCheck();
+      },
       error: (error: unknown) => {
         this.loadError = this.employeeApi.getErrorMessage(error);
+        this.changeDetector.markForCheck();
       },
     });
     this.employeeApi.refreshEmployees().subscribe({
-      next: (employees) => (this.employees = employees),
+      next: (employees) => {
+        this.employees = employees;
+        this.changeDetector.markForCheck();
+      },
       error: (error: unknown) => {
         this.loadError = this.employeeApi.getErrorMessage(error);
+        this.changeDetector.markForCheck();
       },
     });
   }
